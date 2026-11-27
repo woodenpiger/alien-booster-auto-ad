@@ -1,0 +1,150 @@
+/* ==========================================================================
+   UI Genome v2.0 — Optional Dark Optical Lens (Obsidian Prism-inspired)
+   Strict boundary: ONLY active when [data-lens="obsidian"] is explicitly set.
+   Does NOT participate in primary light visual.
+   Clean-room numeric parameters only (zero GPL source copied):
+     - True-neutral 5-step tonal elevation: #08090C -> #202534
+     - 1px top inset specular bevel rgba(255,255,255,0.095)
+     - 1px masked Cauchy chromatic prism rim on focus/signature hero only
+     - Analytical damped spring curves via CSS linear() with bezier fallback
+   ========================================================================== */
+
+[data-lens="obsidian"] {
+  color-scheme: dark;
+  --obs-t0: #08090c;
+  --obs-t1: #0d0f14;
+  --obs-t2: #13161e;
+  --obs-t3: #1a1e29;
+  --obs-t4: #202534;
+
+  --bg: #0e0e11;
+  --bg-alt: #13151b;
+  --bg-inverse: #f2f2f5;
+  --ground-white: #0e0e11;
+  --surface: #14161d;
+  --surface-2: #1a1d26;
+  --surface-3: #222633;
+
+  --fg: #f2f2f5;
+  --fg-muted: #c0c2cc;
+  --fg-subtle: #8b8f9e;
+  --fg-inverse: #0e0e11;
+
+  --line: rgba(218, 228, 255, 0.08);
+  --line-strong: rgba(218, 228, 255, 0.16);
+  --hairline: rgba(218, 228, 255, 0.075);
+
+  --accent: #669df6;
+  --accent-hover: #8ab4f8;
+  --on-accent: #090b10;
+  --accent-soft: rgba(102, 157, 246, 0.14);
+  --link: #8ab4f8;
+  --focus: #8ab4f8;
+  --eyebrow-color: #8ab4f8;
+
+  --success: #50a37b;
+  --warn: #f2b84b;
+  --danger: #e5534b;
+
+  --state-hover: rgba(255, 255, 255, 0.08);
+  --state-focus: rgba(255, 255, 255, 0.1);
+  --state-pressed: rgba(255, 255, 255, 0.12);
+
+  --sg-panel: rgba(20, 22, 29, 0.68);
+  --sg-card: rgba(26, 29, 38, 0.72);
+  --sg-popover: rgba(20, 22, 29, 0.96);
+  --glass-rim: rgba(255, 255, 255, 0.11);
+  --glass-inner: rgba(255, 255, 255, 0.045);
+  --glass-edge: rgba(218, 228, 255, 0.09);
+  --glass-shade: rgba(0, 0, 0, 0.62);
+  --glass-contact: rgba(0, 0, 0, 0.35);
+  --glass-control: rgba(255, 255, 255, 0.07);
+  --glass-control-rim: rgba(255, 255, 255, 0.14);
+  --glass-state: rgba(255, 255, 255, 0.1);
+  --glass-state-rim: rgba(255, 255, 255, 0.16);
+  --glass-state-edge: rgba(218, 228, 255, 0.14);
+  --sg-field: rgba(255, 255, 255, 0.055);
+  --sg-field-rim: rgba(255, 255, 255, 0.12);
+  --sg-field-edge: rgba(218, 228, 255, 0.11);
+  --glass-blur: blur(20px);
+  --glass-blur-control: blur(14px);
+}
+
+[data-lens="obsidian"] .nav {
+  background: rgba(11, 11, 14, 0.8);
+  border-bottom-color: rgba(218, 228, 255, 0.08);
+}
+
+/* Signature 1px masked Cauchy chromatic prism ring (strictly scoped to focal pane) */
+[data-lens="obsidian"] .obsidian-prism-ring {
+  position: relative;
+}
+
+[data-lens="obsidian"] .obsidian-prism-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(
+    from 215deg,
+    rgba(102, 157, 246, 0.58),
+    rgba(155, 114, 203, 0.48),
+    rgba(234, 67, 53, 0.38),
+    rgba(242, 184, 75, 0.42),
+    rgba(102, 157, 246, 0.58)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.72;
+}
+
+/* Dark cards use tonal elevation + 1px top inset specular bevel */
+[data-lens="obsidian"] .p-card,
+[data-lens="obsidian"] .review,
+[data-lens="obsidian"] .widget {
+  background: linear-gradient(172deg, rgba(255, 255, 255, 0.046), rgba(255, 255, 255, 0.012) 42%, rgba(13, 15, 20, 0.2)), var(--obs-t2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.095),
+    0 0 0 1px rgba(218, 228, 255, 0.075),
+    0 16px 40px -12px rgba(0, 0, 0, 0.58),
+    0 2px 8px -2px rgba(0, 0, 0, 0.38);
+}
+
+[data-lens="obsidian"] .p-card:hover {
+  background: linear-gradient(172deg, rgba(255, 255, 255, 0.064), rgba(255, 255, 255, 0.018) 42%, rgba(13, 15, 20, 0.2)), var(--obs-t3);
+}
+
+/* Double-ring optical focus indicator */
+[data-lens="obsidian"] :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(102, 157, 246, 0.2);
+}
+
+/* Obsidian studio product frames smoothly integrate light cyclorama assets without harsh glare */
+[data-lens="obsidian"] .p-media,
+[data-lens="obsidian"] .stage-art,
+[data-lens="obsidian"] .story-art-frame,
+[data-lens="obsidian"] .modal-media {
+  background: radial-gradient(75% 65% at 50% 30%, #232734 0%, #151822 65%, #0e1017 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(218, 228, 255, 0.06);
+}
+
+[data-lens="obsidian"] .p-media img.studio-photo,
+[data-lens="obsidian"] .stage-art img.studio-photo,
+[data-lens="obsidian"] .story-art-frame img.studio-photo,
+[data-lens="obsidian"] .modal-media img.studio-photo {
+  filter: brightness(0.88) contrast(1.06) saturate(0.95);
+}
+
+/* Reduced motion freezes chromatic shimmer & disables canvas glints */
+@media (prefers-reduced-motion: reduce) {
+  [data-lens="obsidian"] .lg-glints {
+    opacity: 0.22;
+  }
+}

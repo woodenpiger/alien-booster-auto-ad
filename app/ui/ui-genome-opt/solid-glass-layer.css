@@ -1,0 +1,493 @@
+/* ==========================================================================
+   UI Genome v2.0 — Solid Glass Optical Material Layer (OKLCH)
+   Distilled from: deeplethe/solid-glass (MIT)
+   Rules:
+     1. Edge-constrained finish: 5-layer edge shadow, zero center wash.
+     2. Depth = thickness: panel (44%/4.5%) < card (60%/46%) < popover (96%).
+     3. No double rings: panes use border:0 + 0 0 0 1px hairline.
+     4. One state: hovered, chosen, active, held share --glass-state.
+     5. Recessed grooves invert light (dark upper lip, lit lower lip).
+     6. Non-invasive: targets both semantic classes and [data-slot] attributes.
+   ========================================================================== */
+
+:root {
+  /* Light Solid Glass tokens (OKLCH with sRGB fallbacks in tokens.css) */
+  --sg-page: oklch(0.955 0.004 265);
+  --sg-panel: oklch(0.978 0.004 265 / 54%);
+  --sg-card: oklch(0.988 0.003 265 / 72%);
+  --sg-popover: oklch(0.992 0.002 265 / 96%);
+  --sg-sidebar: oklch(0.975 0.004 265 / 52%);
+
+  --glass-rim: oklch(1 0 0 / 92%);
+  --glass-inner: oklch(1 0 0 / 42%);
+  --glass-edge: oklch(0.35 0.025 265 / 11%);
+  --popover-edge: oklch(0.35 0.025 265 / 20%);
+  --popover-under: oklch(0.35 0.025 265 / 14%);
+  --glass-shade: oklch(0.28 0.04 265 / 18%);
+  --glass-contact: oklch(0.22 0.02 265 / 6%);
+  --glass-lift: oklch(0.25 0.03 265 / 12%);
+
+  --glass-control: oklch(1 0 0 / 62%);
+  --glass-control-rim: oklch(1 0 0 / 88%);
+  --glass-state: oklch(0.3 0.02 265 / 8%);
+  --glass-state-rim: oklch(1 0 0 / 86%);
+  --glass-state-edge: oklch(0.3 0.02 265 / 13%);
+
+  --primary-solid: 88%;
+  --primary-rim: oklch(1 0 0 / 32%);
+  --primary-under: oklch(0 0 0 / 42%);
+  --primary-inner: oklch(1 0 0 / 10%);
+  --primary-edge: oklch(0.2 0 0 / 28%);
+
+  --sg-field: oklch(1 0 0 / 68%);
+  --sg-field-rim: oklch(1 0 0);
+  --sg-field-edge: oklch(0.3 0.02 265 / 15%);
+  --well-shade: oklch(0.3 0.05 265 / 14%);
+  --well-rim: oklch(1 0 0 / 88%);
+  --knob: oklch(1 0 0);
+  --knob-shade: oklch(0.3 0.06 265 / 28%);
+
+  --glass-blur: blur(16px) saturate(160%);
+  --glass-blur-control: blur(10px) saturate(135%);
+}
+
+[data-theme="dark"],
+html.dark,
+.dark,
+.section-inverse,
+.dark-surface {
+  --sg-page: oklch(0.145 0 0);
+  --sg-panel: oklch(1 0 0 / 5%);
+  --sg-card: oklch(0.27 0 0 / 50%);
+  --sg-popover: oklch(0.2 0 0 / 96%);
+  --sg-sidebar: oklch(0.11 0 0 / 54%);
+
+  --glass-rim: oklch(1 0 0 / 16%);
+  --glass-inner: oklch(1 0 0 / 4.5%);
+  --glass-edge: oklch(1 0 0 / 8%);
+  --popover-edge: oklch(1 0 0 / 11%);
+  --popover-under: oklch(0 0 0 / 0%);
+  --glass-shade: oklch(0 0 0 / 60%);
+  --glass-contact: oklch(0 0 0 / 14%);
+  --glass-lift: oklch(0 0 0 / 26%);
+
+  --glass-control: oklch(1 0 0 / 8%);
+  --glass-control-rim: oklch(1 0 0 / 14%);
+  --glass-state: oklch(1 0 0 / 9%);
+  --glass-state-rim: oklch(1 0 0 / 14%);
+  --glass-state-edge: oklch(1 0 0 / 9%);
+
+  --primary-solid: 90%;
+  --primary-rim: oklch(1 0 0 / 45%);
+  --primary-under: oklch(0 0 0 / 32%);
+  --primary-inner: oklch(1 0 0 / 12%);
+  --primary-edge: oklch(1 0 0 / 20%);
+
+  --sg-field: oklch(1 0 0 / 6.5%);
+  --sg-field-rim: oklch(1 0 0 / 14%);
+  --sg-field-edge: oklch(1 0 0 / 10%);
+  --well-shade: oklch(0 0 0 / 42%);
+  --well-rim: oklch(1 0 0 / 10%);
+  --knob: oklch(0.97 0 0);
+  --knob-shade: oklch(0 0 0 / 55%);
+
+  /* Solid Glass rule #2: NO saturate() in dark mode so panes stay true neutral */
+  --glass-blur: blur(16px);
+  --glass-blur-control: blur(10px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --sg-panel: oklch(0.95 0.005 265);
+    --sg-card: oklch(0.968 0.004 265);
+    --sg-popover: oklch(0.99 0.002 265);
+    --primary-solid: 100%;
+  }
+  [data-theme="dark"],
+  .section-inverse,
+  .dark-surface {
+    --sg-panel: oklch(0.18 0 0);
+    --sg-card: oklch(0.22 0 0);
+    --sg-popover: oklch(0.21 0 0);
+    --primary-solid: 100%;
+  }
+}
+
+/* ---------------- Thickness 1: Panel (thinnest) ---------------- */
+.glass-panel,
+[data-slot="panel"] {
+  border-width: 0;
+  background: var(--sg-panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  contain: paint;
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact),
+    0 12px 32px -14px var(--glass-shade);
+}
+
+/* ---------------- Thickness 2: Card (mid) ---------------- */
+.glass-card,
+[data-slot="card"] {
+  border-width: 0;
+  background: var(--sg-card);
+  contain: paint;
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact),
+    0 14px 36px -16px var(--glass-shade);
+}
+
+/* ---------------- Thickness 3: Popover / Dialog / Sheet (thickest, 96%) ---------------- */
+.glass-popover,
+[data-slot="popover-content"],
+[data-slot="dialog-content"],
+[data-slot="sheet-content"] {
+  border-width: 0;
+  background: var(--sg-popover);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 var(--popover-under),
+    0 0 0 1px var(--popover-edge),
+    0 24px 60px -18px var(--glass-shade),
+    0 6px 16px -6px var(--glass-lift);
+}
+
+/* ---------------- Controls: Clear & Solid Primary Glass ---------------- */
+.glass-control,
+[data-slot="control"] {
+  border-width: 0;
+  background: var(--glass-control);
+  -webkit-backdrop-filter: var(--glass-blur-control);
+  backdrop-filter: var(--glass-blur-control);
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact);
+  transition: background-color 150ms var(--ease), box-shadow 180ms var(--ease), scale 120ms var(--ease-out);
+}
+
+.glass-control:hover,
+[data-slot="control"]:hover {
+  background: color-mix(in oklab, var(--fg) 8%, var(--glass-control));
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 1px var(--glass-state-edge),
+    0 2px 6px var(--glass-contact);
+}
+
+/* Solid Glass Primary Pill (Suzhe #0071e3 + Solid Glass 5-layer optical edge) */
+.glass-primary,
+[data-lens="solid"] .btn-primary {
+  border: 1px solid color-mix(in oklab, var(--accent) 55%, var(--primary-edge));
+  background: color-mix(in oklab, var(--accent) var(--primary-solid), transparent);
+  color: var(--on-accent);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--glass-blur-control);
+  backdrop-filter: var(--glass-blur-control);
+  box-shadow:
+    inset 0 1px 0 var(--primary-rim),
+    inset 0 -1px 0 var(--primary-under),
+    inset 0 0 0 1px var(--primary-inner),
+    0 1px 2px var(--glass-contact),
+    0 10px 22px -10px color-mix(in oklab, var(--accent) 44%, var(--glass-shade));
+}
+
+.glass-primary:hover,
+[data-lens="solid"] .btn-primary:hover {
+  background: color-mix(in oklab, var(--accent-hover) calc(var(--primary-solid) - 4%), transparent);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 42%),
+    inset 0 -1px 0 var(--primary-under),
+    inset 0 0 0 1px var(--primary-inner),
+    0 2px 4px var(--glass-contact),
+    0 14px 28px -10px color-mix(in oklab, var(--accent) 52%, var(--glass-shade));
+}
+
+.glass-primary:active,
+[data-lens="solid"] .btn-primary:active {
+  translate: 0 1px;
+  scale: 0.975;
+  box-shadow:
+    inset 0 1px 0 var(--primary-rim),
+    inset 0 2px 4px rgba(0, 0, 0, 0.16),
+    0 1px 1px var(--glass-contact);
+}
+
+/* Secondary clear solid-glass button (neutral pane, zero muddy blue blob!) */
+[data-lens="solid"] .btn-secondary {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-control);
+  color: var(--fg);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--glass-blur-control);
+  backdrop-filter: var(--glass-blur-control);
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 1px 2px var(--glass-contact),
+    0 8px 20px -12px var(--glass-shade);
+}
+
+[data-lens="solid"] .btn-secondary:hover {
+  background: color-mix(in oklab, var(--fg) 6%, var(--glass-control));
+  border-color: var(--glass-state-edge);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 2px 4px var(--glass-contact),
+    0 12px 26px -14px var(--glass-shade);
+}
+
+/* ---------------- The One State (.glass-chosen / .glass-held) ---------------- */
+.glass-chosen,
+.glass-held[aria-expanded="true"],
+.glass-held[data-state="open"],
+[data-slot="choice"][aria-pressed="true"],
+[data-slot="tab"][aria-selected="true"] {
+  background: var(--glass-state);
+  box-shadow:
+    inset 0 1px 0 var(--glass-state-rim),
+    0 0 0 1px var(--glass-state-edge);
+}
+
+/* ---------------- Recessed Grooves (tracks, progress wells, segmented base) ---------------- */
+.glass-groove,
+[data-slot="progress-track"],
+[data-slot="tabs-list"] {
+  background: color-mix(in oklab, var(--fg) 7%, transparent);
+  box-shadow:
+    inset 0 1px 1.5px var(--well-shade),
+    inset 0 -1px 0 var(--well-rim);
+}
+
+/* ---------------- Glass Fields (inputs, search, textareas) ---------------- */
+.glass-field,
+[data-slot="input"] {
+  background: var(--sg-field);
+  background-clip: padding-box;
+  border: 1px solid var(--sg-field-edge);
+  box-shadow: inset 0 1px 0 var(--sg-field-rim);
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.glass-field:focus,
+[data-slot="input"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
+}
+
+/* ---------------- Optical Knobs (slider / toggle thumbs) ---------------- */
+.glass-knob {
+  background: var(--knob);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 90%),
+    inset 0 -1px 0 oklch(0 0 0 / 14%),
+    0 1px 3px var(--knob-shade);
+}
+
+/* ---------------- Liquid Refraction Lens (Chromium SVG feDisplacementMap + Fallback) ---------------- */
+.liquid-lens {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  background: var(--liquid-fill, oklch(0.99 0.002 265 / 58%));
+  -webkit-backdrop-filter: var(--liquid-backdrop, blur(16px) saturate(180%));
+  backdrop-filter: var(--liquid-backdrop, blur(16px) saturate(180%));
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 oklch(0.3 0.03 265 / 10%),
+    inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge),
+    0 12px 32px -12px var(--glass-shade),
+    0 2px 6px -2px var(--glass-contact);
+}
+
+[data-theme="dark"] .liquid-lens,
+html.dark .liquid-lens,
+.dark .liquid-lens,
+.section-inverse .liquid-lens {
+  --liquid-fill: linear-gradient(
+    145deg,
+    oklch(0.25 0.008 255 / 54%) 0%,
+    oklch(0.155 0.005 255 / 44%) 54%,
+    oklch(0.2 0.007 255 / 50%) 100%
+  );
+  --liquid-backdrop: blur(18px) saturate(145%) brightness(1.08);
+  box-shadow:
+    inset 0 1.5px 0 oklch(1 0 0 / 32%),
+    inset 0 -1px 0 oklch(0 0 0 / 42%),
+    inset 0 0 0 1px oklch(1 0 0 / 10%),
+    0 0 0 1px oklch(1 0 0 / 12%),
+    0 22px 48px -14px oklch(0 0 0 / 70%);
+}
+
+/* Edge-only Fresnel catchlight — never obscures center text */
+.liquid-lens::before,
+.liquid-glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    142deg,
+    oklch(1 0 0 / 92%) 0%,
+    oklch(1 0 0 / 28%) 34%,
+    oklch(1 0 0 / 6%) 62%,
+    oklch(1 0 0 / 52%) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+[data-theme="dark"] :is(.liquid-lens, .liquid-glass-panel)::before,
+html.dark :is(.liquid-lens, .liquid-glass-panel)::before,
+.dark :is(.liquid-lens, .liquid-glass-panel)::before,
+.section-inverse :is(.liquid-lens, .liquid-glass-panel)::before {
+  background: linear-gradient(
+    142deg,
+    oklch(1 0 0 / 44%) 0%,
+    oklch(1 0 0 / 14%) 36%,
+    oklch(1 0 0 / 3%) 64%,
+    oklch(1 0 0 / 24%) 100%
+  );
+}
+
+/* ---------------- True Translucent Liquid Glass Floating Panel (Optics + Specular Meniscus) ---------------- */
+.liquid-glass-panel,
+[data-glass="liquid"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  background: linear-gradient(
+    148deg,
+    oklch(1 0 0 / 64%) 0%,
+    oklch(0.985 0.004 255 / 48%) 52%,
+    oklch(0.992 0.003 255 / 58%) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(170%) brightness(1.03);
+  backdrop-filter: blur(16px) saturate(170%) brightness(1.03);
+  box-shadow:
+    inset 0 1.5px 0 oklch(1 0 0 / 94%),
+    inset 0 -1px 0 oklch(0.28 0.02 260 / 10%),
+    0 24px 56px -16px oklch(0.18 0.015 260 / 22%),
+    0 4px 12px -2px oklch(0.18 0.01 260 / 8%);
+}
+
+[data-theme="dark"] :is(.liquid-glass-panel, [data-glass="liquid"]),
+html.dark :is(.liquid-glass-panel, [data-glass="liquid"]),
+.dark :is(.liquid-glass-panel, [data-glass="liquid"]),
+.section-inverse :is(.liquid-glass-panel, [data-glass="liquid"]) {
+  background: linear-gradient(
+    148deg,
+    oklch(0.24 0.008 255 / 54%) 0%,
+    oklch(0.155 0.005 255 / 44%) 54%,
+    oklch(0.2 0.007 255 / 50%) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(145%) brightness(1.08);
+  backdrop-filter: blur(16px) saturate(145%) brightness(1.08);
+  box-shadow:
+    inset 0 1.5px 0 oklch(1 0 0 / 30%),
+    inset 0 -1px 0 oklch(0 0 0 / 42%),
+    0 26px 60px -16px oklch(0 0 0 / 72%),
+    0 4px 14px -2px oklch(0 0 0 / 44%);
+}
+
+/* Soft convex top meniscus catchlight (neutral glass optics, zero AI neon cast) */
+.liquid-glass-panel::after,
+[data-glass="liquid"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(120% 55% at 18% 0%, oklch(1 0 0 / 30%) 0%, transparent 62%),
+    linear-gradient(165deg, oklch(1 0 0 / 16%) 0%, transparent 40%, oklch(1 0 0 / 6%) 100%);
+}
+
+[data-theme="dark"] :is(.liquid-glass-panel, [data-glass="liquid"])::after,
+html.dark :is(.liquid-glass-panel, [data-glass="liquid"])::after,
+.dark :is(.liquid-glass-panel, [data-glass="liquid"])::after,
+.section-inverse :is(.liquid-glass-panel, [data-glass="liquid"])::after {
+  background:
+    radial-gradient(120% 55% at 18% 0%, oklch(1 0 0 / 12%) 0%, transparent 58%),
+    linear-gradient(165deg, oklch(1 0 0 / 7%) 0%, transparent 42%, oklch(1 0 0 / 3%) 100%);
+}
+
+/* Inner translucent optical sub-card inside a Liquid Glass panel */
+.liquid-glass-card,
+[data-glass="liquid-card"] {
+  position: relative;
+  border: 0;
+  background: oklch(1 0 0 / 40%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 82%),
+    0 0 0 1px oklch(0.25 0.015 260 / 9%),
+    0 4px 14px -6px oklch(0.2 0.015 260 / 10%);
+}
+
+[data-theme="dark"] :is(.liquid-glass-card, [data-glass="liquid-card"]),
+html.dark :is(.liquid-glass-card, [data-glass="liquid-card"]),
+.dark :is(.liquid-glass-card, [data-glass="liquid-card"]),
+.section-inverse :is(.liquid-glass-card, [data-glass="liquid-card"]) {
+  background: oklch(1 0 0 / 6.5%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 16%),
+    0 0 0 1px oklch(1 0 0 / 9%),
+    0 6px 18px -8px oklch(0 0 0 / 45%);
+}
+
+/* Recessed liquid glass bar well / capsule tray */
+.liquid-glass-well,
+[data-glass="liquid-well"] {
+  background: oklch(0.2 0.01 260 / 9%);
+  box-shadow:
+    inset 0 1px 2px oklch(0.18 0.02 260 / 18%),
+    inset 0 -1px 0 oklch(1 0 0 / 75%);
+}
+
+[data-theme="dark"] :is(.liquid-glass-well, [data-glass="liquid-well"]),
+html.dark :is(.liquid-glass-well, [data-glass="liquid-well"]),
+.dark :is(.liquid-glass-well, [data-glass="liquid-well"]),
+.section-inverse :is(.liquid-glass-well, [data-glass="liquid-well"]) {
+  background: oklch(0 0 0 / 30%);
+  box-shadow:
+    inset 0 1px 2px oklch(0 0 0 / 55%),
+    inset 0 -1px 0 oklch(1 0 0 / 14%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass-panel,
+  [data-glass="liquid"] {
+    background: var(--sg-popover, #fbfbfd);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-theme="dark"] :is(.liquid-glass-panel, [data-glass="liquid"]),
+  html.dark :is(.liquid-glass-panel, [data-glass="liquid"]),
+  .dark :is(.liquid-glass-panel, [data-glass="liquid"]) {
+    background: var(--sg-popover, #181a1f);
+  }
+}
+
+.liquid-lens-content {
+  position: relative;
+  z-index: 3;
+}

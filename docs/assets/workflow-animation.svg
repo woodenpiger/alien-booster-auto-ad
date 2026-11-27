@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 450" width="920" height="450" role="img" aria-label="AlienBooster 工作流动画：从连接设备到防频繁与自动清理的 6 步闭环">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f3f7fd"/>
+      <stop offset="52%" stop-color="#e7eff9"/>
+      <stop offset="100%" stop-color="#dce7f5"/>
+    </linearGradient>
+    <pattern id="grid-pat" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e3a6d" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="card-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#f6f9fe" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="accent-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0066cc"/>
+      <stop offset="100%" stop-color="#2b84e8"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#142850" flood-opacity="0.08"/>
+    </filter>
+    <filter id="glow-dot" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .sans {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .t-title { font-size: 16px; font-weight: 700; fill: #14161c; }
+      .t-sub { font-size: 12px; fill: #525763; }
+      .t-step { font-size: 11px; font-weight: 700; fill: #0066cc; }
+      .t-h { font-size: 13.5px; font-weight: 700; fill: #14161c; }
+      .t-d { font-size: 11.5px; fill: #525763; }
+      .t-loop { font-size: 11px; font-weight: 600; fill: #18794e; }
+      .flow-line {
+        fill: none;
+        stroke: #86a5d1;
+        stroke-width: 2;
+        stroke-dasharray: 6 5;
+        animation: dash-move 1.4s linear infinite;
+      }
+      .loop-line {
+        fill: none;
+        stroke: #3aa573;
+        stroke-width: 1.8;
+        stroke-dasharray: 5 5;
+        animation: dash-move 1.8s linear infinite;
+      }
+      @keyframes dash-move {
+        from { stroke-dashoffset: 22; }
+        to { stroke-dashoffset: 0; }
+      }
+      .card-hi {
+        fill: none;
+        stroke: #0066cc;
+        stroke-width: 2.2;
+        opacity: 0;
+      }
+      .c1 { animation: pulse-step 9s ease-in-out infinite 0s; }
+      .c2 { animation: pulse-step 9s ease-in-out infinite 1.5s; }
+      .c3 { animation: pulse-step 9s ease-in-out infinite 3.0s; }
+      .c4 { animation: pulse-step 9s ease-in-out infinite 4.5s; }
+      .c5 { animation: pulse-step 9s ease-in-out infinite 6.0s; }
+      .c6 { animation: pulse-step 9s ease-in-out infinite 7.5s; }
+      @keyframes pulse-step {
+        0%, 2% { opacity: 0; }
+        4%, 15% { opacity: 1; }
+        18%, 100% { opacity: 0; }
+      }
+      .prog-fill {
+        animation: prog-anim 9s linear infinite;
+      }
+      @keyframes prog-anim {
+        0% { width: 14%; }
+        16.6% { width: 28%; }
+        33.3% { width: 46%; }
+        50% { width: 64%; }
+        66.6% { width: 82%; }
+        83.3% { width: 96%; }
+        100% { width: 100%; }
+      }
+    </style>
+  </defs>
+
+  <!-- Studio Backdrop -->
+  <rect width="920" height="450" rx="16" fill="url(#bg-grad)"/>
+  <rect width="920" height="450" rx="16" fill="url(#grid-pat)"/>
+  <circle cx="800" cy="80" r="190" fill="#89b4f8" fill-opacity="0.16"/>
+  <circle cx="130" cy="390" r="160" fill="#7ec8a7" fill-opacity="0.12"/>
+
+  <!-- Top Header -->
+  <rect x="34" y="18" width="852" height="44" rx="12" fill="url(#card-fill)" stroke="#ffffff" stroke-opacity="0.9"/>
+  <circle cx="56" cy="40" r="9" fill="#0066cc"/>
+  <path d="M 56 35 v 5 l 3.5 2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="74" y="45" class="sans t-title">AlienBooster · 6 步全自动闭环工作流</text>
+  <text x="582" y="44" class="sans t-sub">PC 控制端 + 内置抓包 :8080 + MuMu ADB 联动</text>
+
+  <!-- Snake Connectors -->
+  <!-- 1 -> 2 -->
+  <path id="p12" d="M 286 142 L 334 142" class="flow-line"/>
+  <polygon points="330,137 338,142 330,147" fill="#4f83cc"/>
+  <!-- 2 -> 3 -->
+  <path id="p23" d="M 586 142 L 634 142" class="flow-line"/>
+  <polygon points="630,137 638,142 630,147" fill="#4f83cc"/>
+  <!-- 3 -> 4 -->
+  <path id="p34" d="M 760 204 L 760 248" class="flow-line"/>
+  <polygon points="755,242 760,250 765,242" fill="#4f83cc"/>
+  <!-- 4 -> 5 -->
+  <path id="p45" d="M 634 310 L 586 310" class="flow-line"/>
+  <polygon points="590,305 582,310 590,315" fill="#4f83cc"/>
+  <!-- 5 -> 6 -->
+  <path id="p56" d="M 334 310 L 286 310" class="flow-line"/>
+  <polygon points="290,305 282,310 290,315" fill="#4f83cc"/>
+  <!-- 6 -> 3 loop / next round indicator -->
+  <path id="p6loop" d="M 160 248 L 160 226 Q 160 220 166 220 L 454 220 Q 460 220 460 214 L 460 206" class="loop-line"/>
+  <polygon points="455,210 460,202 465,210" fill="#18794e"/>
+  <rect x="262" y="210" width="96" height="20" rx="10" fill="#e6f5ee" stroke="#18794e" stroke-opacity="0.35"/>
+  <text x="310" y="224" text-anchor="middle" class="sans t-loop">自动进入下一轮</text>
+
+  <!-- Step 1 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="34" y="80" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="34" y="80" width="252" height="124" rx="14" class="card-hi c1"/>
+    <rect x="48" y="92" width="58" height="20" rx="10" fill="#0066cc" fill-opacity="0.12"/>
+    <text x="77" y="106" text-anchor="middle" class="sans t-step">STEP 01</text>
+    <text x="114" y="106" class="sans t-h">设备连接与独立 CA</text>
+    <text x="48" y="132" class="sans t-d">· 自动定位本机 MuMu / 内置 ADB</text>
+    <text x="48" y="152" class="sans t-d">· 首次生成本机独立随机 CA 证书</text>
+    <text x="48" y="172" class="sans t-d">· 自动启动内置 :8080 抓包通道</text>
+    <text x="48" y="191" class="sans t-step" fill-opacity="0.8">无共享私钥 · 本机隔离</text>
+  </g>
+
+  <!-- Step 2 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="334" y="80" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="334" y="80" width="252" height="124" rx="14" class="card-hi c2"/>
+    <rect x="348" y="92" width="58" height="20" rx="10" fill="#0066cc" fill-opacity="0.12"/>
+    <text x="377" y="106" text-anchor="middle" class="sans t-step">STEP 02</text>
+    <text x="414" y="106" class="sans t-h">新号自动抓包对齐</text>
+    <text x="348" y="132" class="sans t-d">· 解析主页 UID、可暂停时长与阶段</text>
+    <text x="348" y="152" class="sans t-d">· 无匹配模板时自动重启 App 对齐</text>
+    <text x="348" y="172" class="sans t-d">· 捕获当前账号专属额度查询接口</text>
+    <text x="348" y="191" class="sans t-step" fill-opacity="0.8">~3s 热绑定新号额度模板</text>
+  </g>
+
+  <!-- Step 3 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="634" y="80" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="634" y="80" width="252" height="124" rx="14" class="card-hi c3"/>
+    <rect x="648" y="92" width="58" height="20" rx="10" fill="#0066cc" fill-opacity="0.12"/>
+    <text x="677" y="106" text-anchor="middle" class="sans t-step">STEP 03</text>
+    <text x="714" y="106" class="sans t-h">起播与防偏航守护</text>
+    <text x="648" y="132" class="sans t-d">· 自动识别看广告/失败点击重试</text>
+    <text x="648" y="152" class="sans t-d">· 遇透明非激励插屏秒切跳过</text>
+    <text x="648" y="172" class="sans t-d">· 误跳落地页/下载页自动拉回广告</text>
+    <text x="648" y="191" class="sans t-step" fill-opacity="0.8">防卡死 · 连续失败自动重启池</text>
+  </g>
+
+  <!-- Step 4 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="634" y="248" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="634" y="248" width="252" height="124" rx="14" class="card-hi c4"/>
+    <rect x="648" y="260" width="58" height="20" rx="10" fill="#0066cc" fill-opacity="0.12"/>
+    <text x="677" y="274" text-anchor="middle" class="sans t-step">STEP 04</text>
+    <text x="714" y="274" class="sans t-h">抓包 + 余额双信号早退</text>
+    <text x="648" y="300" class="sans t-d">· 监听 reward_video/reward 200</text>
+    <text x="648" y="320" class="sans t-d">· 保活连接查额度（~80–160ms）</text>
+    <text x="648" y="340" class="sans t-d">· 确认放行即快速退回主页 (~0.47s)</text>
+    <text x="648" y="359" class="sans t-step" fill-opacity="0.8">告别盲等后段挽留倒计时</text>
+  </g>
+
+  <!-- Step 5 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="334" y="248" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="334" y="248" width="252" height="124" rx="14" class="card-hi c5"/>
+    <rect x="348" y="260" width="58" height="20" rx="10" fill="#18794e" fill-opacity="0.14"/>
+    <text x="377" y="274" text-anchor="middle" class="sans t-step" style="fill:#18794e">STEP 05</text>
+    <text x="414" y="274" class="sans t-h">主页 UI 真值闭环校验</text>
+    <text x="348" y="300" class="sans t-d">· 必等回到 MainActivity 再验真</text>
+    <text x="348" y="320" class="sans t-d">· 对比「可暂停时长」真实增加值</text>
+    <text x="348" y="340" class="sans t-d">· 同步核对三阶段 21 轮完成数</text>
+    <text x="348" y="359" class="sans t-step" style="fill:#18794e">未涨不计成功 · 零伪到账 (~0.42s)</text>
+  </g>
+
+  <!-- Step 6 Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="34" y="248" width="252" height="124" rx="14" fill="url(#card-fill)" stroke="#ffffff" stroke-width="1.2"/>
+    <rect x="34" y="248" width="252" height="124" rx="14" class="card-hi c6"/>
+    <rect x="48" y="260" width="58" height="20" rx="10" fill="#0066cc" fill-opacity="0.12"/>
+    <text x="77" y="274" text-anchor="middle" class="sans t-step">STEP 06</text>
+    <text x="114" y="274" class="sans t-h">防频繁优化 &amp; 自动清理</text>
+    <text x="48" y="300" class="sans t-d">· 「防频繁」按需开关（用时点亮）</text>
+    <text x="48" y="320" class="sans t-d">· 长冷却 ≥16s 重启外星仔清零30s</text>
+    <text x="48" y="340" class="sans t-d">· 完结/停止自动清日志 + flows.jsonl</text>
+    <text x="48" y="359" class="sans t-step" fill-opacity="0.8">恢复模拟器 http_proxy = null</text>
+  </g>
+
+  <!-- Travelling Light Packet -->
+  <circle r="5.5" fill="#0066cc" filter="url(#glow-dot)">
+    <animateMotion dur="9s" repeatCount="indefinite"
+      path="M 160 142 L 460 142 L 760 142 L 760 310 L 460 310 L 160 310 L 160 220 L 460 220"/>
+  </circle>
+
+  <!-- Bottom Progress Bar -->
+  <rect x="34" y="394" width="852" height="36" rx="11" fill="url(#card-fill)" stroke="#ffffff" stroke-opacity="0.9"/>
+  <rect x="48" y="406" width="380" height="10" rx="5" fill="#d3dfef"/>
+  <rect x="48" y="406" width="120" height="10" rx="5" fill="url(#accent-grad)" class="prog-fill"/>
+  <text x="444" y="416" class="sans t-sub">闭环运行：每轮真实校验到账（15s 观看 + 0.9s 退回与核验）→ 满 21/21 自动清理收尾</text>
+</svg>

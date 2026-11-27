@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-lens="solid">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>外星仔刷时长</title>
+  <link rel="stylesheet" href="./ui-genome-opt/suzhe-cjk-type.css" />
+  <link rel="stylesheet" href="./ui-genome-opt/solid-glass-layer.css" />
+  <link rel="stylesheet" href="./ui-genome-opt/md3-behavior.css" />
+  <link rel="stylesheet" href="./ui-genome-opt/obsidian-lens.css" />
+  <link rel="stylesheet" href="./styles/app.css" />
+</head>
+<body>
+  <!-- 建筑光学工作室背景层：为真液态玻璃与 SDF 边缘折射提供清晰的几何折射参照 -->
+  <div class="studio-backdrop" aria-hidden="true">
+    <div class="studio-grid"></div>
+    <svg class="studio-geometry" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="geo-band-a" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="0.02" />
+        </linearGradient>
+        <linearGradient id="geo-band-b" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0.12" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      <path class="geo-arc" d="M -80 580 Q 340 240 820 340 T 1280 140 L 1280 800 L -80 800 Z" fill="url(#geo-band-a)" />
+      <circle class="geo-ring" cx="890" cy="210" r="240" fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.22" />
+      <circle class="geo-ring" cx="890" cy="210" r="150" fill="url(#geo-band-b)" stroke="currentColor" stroke-width="1" stroke-opacity="0.18" />
+      <line x1="0" y1="220" x2="1200" y2="220" stroke="currentColor" stroke-width="1" stroke-opacity="0.12" />
+      <line x1="560" y1="0" x2="560" y2="800" stroke="currentColor" stroke-width="1" stroke-opacity="0.12" />
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <!-- 顶部精简标题、运行状态胶囊与光学控制条 -->
+    <header class="topbar liquid-glass-panel">
+      <div class="liquid-lens-content topbar-inner">
+        <div class="brand-group">
+          <span class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15.5 14" />
+            </svg>
+          </span>
+          <span class="brand-name">外星仔刷时长</span>
+          <span class="top-status-pill" id="top-status-pill" data-state="idle">空闲</span>
+          <button type="button" class="uid-chip glass-control" id="top-uid-chip" title="查看账号档案">
+            <span class="chip-dot" id="top-uid-dot"></span>
+            <span id="top-uid-text">未绑定 UID</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="port-tag num" id="top-serial-tag">127.0.0.1:16384</span>
+          <button type="button" class="btn btn-glass btn-sm lens-toggle" id="lens-toggle" aria-pressed="false" title="切换亮色玻璃 / 曜石暗镜">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <span id="lens-label">曜石暗镜</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主双栏布局：左侧交互主舞台 + 右侧状态栏 -->
+    <div class="workspace-grid">
+      <!-- 左侧主舞台 -->
+      <main class="main-stage" id="main-stage" tabindex="-1">
+        <!-- 视图 1：开始刷（默认主视图） -->
+        <section class="stage-view is-active" data-view="control" aria-label="刷时长控制台">
+          <!-- 核心液态玻璃时长卡（带 SDF 边缘折射） -->
+          <article class="hero-card liquid-glass-panel obsidian-prism-ring" data-liquid-lens data-liquid-bezel="20" data-liquid-scale="16" data-liquid-blur="18">
+            <div class="liquid-lens-content hero-inner">
+              <div class="hero-head">
+                <div class="hero-title-group">
+                  <span class="card-kicker">账号可加速时长</span>
+                  <span class="source-pill" id="duration-source-pill">未获取</span>
+                </div>
+                <button type="button" class="icon-btn glass-control hit-48" id="btn-hero-refresh" title="刷新可加速时长" aria-label="刷新可加速时长">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="duration-display">
+                <div class="sz-metric duration-value" id="hero-duration-value">
+                  <span class="dur-empty">—</span>
+                </div>
+                <div class="duration-meta">
+                  <span class="meta-item">本次新增 <b class="num" id="hero-gained">+0 分钟</b></span>
+                  <span class="meta-sep" aria-hidden="true">/</span>
+                  <span class="meta-item">今日进度 <b class="num" id="hero-today-rounds">—</b></span>
+                  <span class="meta-sep" aria-hidden="true">/</span>
+                  <span class="meta-item" id="hero-duration-note">等待读取</span>
+                </div>
+              </div>
+
+              <!-- 三阶段真实进度条（阶段一 20m / 阶段二 30m / 加油包 10m） -->
+              <div class="stage-strip" id="hero-stage-strip" aria-label="今日三阶段广告进度">
+                <div class="stage-pill liquid-glass-card" data-stage-idx="1">
+                  <div class="stage-pill-top">
+                    <span class="stage-name">阶段一</span>
+                    <b class="stage-val num" id="stage-val-1">—</b>
+                  </div>
+                  <div class="stage-bar"><div class="stage-bar-fill" id="stage-fill-1"></div></div>
+                </div>
+                <div class="stage-pill liquid-glass-card" data-stage-idx="2">
+                  <div class="stage-pill-top">
+                    <span class="stage-name">阶段二</span>
+                    <b class="stage-val num" id="stage-val-2">—</b>
+                  </div>
+                  <div class="stage-bar"><div class="stage-bar-fill" id="stage-fill-2"></div></div>
+                </div>
+                <div class="stage-pill liquid-glass-card" data-stage-idx="3">
+                  <div class="stage-pill-top">
+                    <span class="stage-name">加油包</span>
+                    <b class="stage-val num" id="stage-val-3">—</b>
+                  </div>
+                  <div class="stage-bar"><div class="stage-bar-fill" id="stage-fill-3"></div></div>
+                </div>
+              </div>
+
+              <!-- UID 初始信息获取条（内凹光学玻璃槽） -->
+              <form class="uid-lookup-well liquid-glass-well" id="uid-lookup-form" novalidate>
+                <label class="sr" for="uid-input">账号 UID</label>
+                <input
+                  id="uid-input"
+                  class="uid-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="输入账号 UID 获取初始信息"
+                />
+                <div class="uid-actions">
+                  <button type="submit" class="btn btn-primary btn-sm" id="btn-fetch-uid">获取初始信息</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-read-device">读设备</button>
+                </div>
+              </form>
+              <p class="uid-feedback" id="uid-feedback">以主页时长与三阶段进度真实增长作为每轮到账唯一依据。</p>
+            </div>
+          </article>
+
+          <!-- 非对称功能操作区（1.12fr : 0.88fr） -->
+          <div class="action-deck">
+            <article class="deck-card liquid-glass-card">
+              <div class="deck-row">
+                <div>
+                  <h2 class="deck-title">刷取策略与控制</h2>
+                  <p class="deck-sub" id="control-sub">以主页时长与阶段进度真实增长为到账判定依据</p>
+                </div>
+                <div class="rounds-stepper liquid-glass-well" role="group" aria-label="目标轮数">
+                  <button type="button" class="step-btn" id="btn-rounds-dec" aria-label="减少轮数">−</button>
+                  <span class="step-val num" id="rounds-display">40 轮</span>
+                  <button type="button" class="step-btn" id="btn-rounds-inc" aria-label="增加轮数">+</button>
+                </div>
+              </div>
+              <div class="primary-cta-row">
+                <button type="button" class="btn btn-primary btn-md primary-run-btn" id="btn-run-toggle">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true" id="run-btn-icon">
+                    <polygon points="6 4 20 12 6 20 6 4" />
+                  </svg>
+                  <span id="run-btn-label">开始刷时长</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-glass btn-md rate-opt-btn"
+                  id="btn-rate-opt"
+                  aria-pressed="false"
+                  title="每日超50次触发防频繁时打开：过滤插屏假等待，剩余冷却>=16s时自动重启外星仔App清零30s限制"
+                >
+                  <span class="rate-opt-dot" aria-hidden="true"></span>
+                  <span id="rate-opt-label">防频繁：关</span>
+                </button>
+              </div>
+            </article>
+
+            <article class="deck-card liquid-glass-card">
+              <div class="deck-title-row">
+                <h2 class="deck-title">快捷功能</h2>
+                <span class="stage-mini-note" id="quick-hint">就绪</span>
+              </div>
+              <div class="quick-grid">
+                <button type="button" class="btn btn-glass btn-sm quick-btn" id="btn-quick-balance">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                  <span>刷新余额</span>
+                </button>
+                <button type="button" class="btn btn-glass btn-sm quick-btn" id="btn-quick-selfcheck">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                  </svg>
+                  <span>环境预检</span>
+                </button>
+                <button type="button" class="btn btn-glass btn-sm quick-btn" id="btn-quick-device">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <rect x="5" y="2" width="14" height="20" rx="2" />
+                    <line x1="12" y1="18" x2="12.01" y2="18" />
+                  </svg>
+                  <span>读设备</span>
+                </button>
+                <button type="button" class="btn btn-glass btn-sm quick-btn" id="btn-quick-accounts">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>账号管理</span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 视图 2：账号信息与 UID 档案（对齐《使用手册》§3） -->
+        <section class="stage-view" data-view="account" aria-label="账号初始信息与管理" hidden>
+          <article class="panel-card liquid-glass-panel" data-liquid-lens data-liquid-bezel="18" data-liquid-scale="14" data-liquid-blur="16">
+            <div class="liquid-lens-content panel-stack">
+              <div class="panel-header-row">
+                <div>
+                  <h1 class="panel-h1">账号管理与档案</h1>
+                  <p class="panel-desc">读模拟器当前主页起名保存，或输入 UID 切换本地历史档案。</p>
+                </div>
+                <div class="panel-actions-inline">
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-acc-refresh-token">刷新令牌</button>
+                </div>
+              </div>
+
+              <div class="acc-forms-grid">
+                <form class="uid-lookup-well liquid-glass-well" id="acc-save-form" novalidate>
+                  <label class="sr" for="acc-save-name">当前账号备注名</label>
+                  <input
+                    id="acc-save-name"
+                    class="uid-input"
+                    type="text"
+                    maxlength="24"
+                    autocomplete="off"
+                    placeholder="备注名（如大号）"
+                  />
+                  <div class="uid-actions">
+                    <button type="submit" class="btn btn-primary btn-sm" id="btn-acc-save-dev">保存当前账号</button>
+                  </div>
+                </form>
+
+                <form class="uid-lookup-well liquid-glass-well" id="acc-uid-form" novalidate>
+                  <label class="sr" for="acc-uid-input">查询 UID</label>
+                  <input
+                    id="acc-uid-input"
+                    class="uid-input"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="输入 UID 获取/切换"
+                  />
+                  <div class="uid-actions">
+                    <button type="submit" class="btn btn-glass btn-sm" id="btn-acc-fetch">按 UID 获取</button>
+                  </div>
+                </form>
+              </div>
+
+              <p class="uid-feedback" id="acc-status-line">提示：请先在模拟器中进入外星仔主页后再保存当前账号。</p>
+
+              <div class="info-kv-grid" id="account-detail-grid">
+                <div class="kv-cell liquid-glass-card">
+                  <span>当前 UID</span>
+                  <b class="num" id="acc-kv-uid">—</b>
+                </div>
+                <div class="kv-cell liquid-glass-card">
+                  <span>账号备注 / 昵称</span>
+                  <b id="acc-kv-name">—</b>
+                </div>
+                <div class="kv-cell liquid-glass-card">
+                  <span>可暂停时长 / 今日进度</span>
+                  <b class="num" id="acc-kv-duration">—</b>
+                </div>
+                <div class="kv-cell liquid-glass-card">
+                  <span>今日已刷 / 首次记录</span>
+                  <b class="num" id="acc-kv-rounds">—</b>
+                </div>
+              </div>
+
+              <div class="acc-list-head">
+                <h2>已保存账号列表</h2>
+                <span class="num" id="acc-count-label">0 个</span>
+              </div>
+              <div class="account-list" id="account-list"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- 视图 3：实时运行日志 -->
+        <section class="stage-view" data-view="logs" aria-label="实时运行日志" hidden>
+          <article class="panel-card liquid-glass-panel" data-liquid-lens data-liquid-bezel="18" data-liquid-scale="14" data-liquid-blur="16">
+            <div class="liquid-lens-content panel-stack">
+              <div class="panel-header-row">
+                <div>
+                  <h1 class="panel-h1">实时运行日志</h1>
+                  <p class="panel-desc" id="log-count-sub">暂无日志输出（保留最近 400 行）</p>
+                </div>
+                <div class="log-toolbar">
+                  <div class="filter-pills liquid-glass-well" role="tablist" aria-label="日志筛选">
+                    <button type="button" class="filter-chip" data-filter="all" aria-selected="true">全部</button>
+                    <button type="button" class="filter-chip" data-filter="ok" aria-selected="false">到账</button>
+                    <button type="button" class="filter-chip" data-filter="warn" aria-selected="false">告警</button>
+                  </div>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-copy">复制</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-clear">清空</button>
+                </div>
+              </div>
+              <div class="log-console liquid-glass-well" id="log-console" role="log" aria-live="off"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- 视图 4：环境预检与运行配置 -->
+        <section class="stage-view" data-view="system" aria-label="环境预检与运行设置" hidden>
+          <article class="panel-card liquid-glass-panel" data-liquid-lens data-liquid-bezel="18" data-liquid-scale="14" data-liquid-blur="16">
+            <div class="liquid-lens-content panel-stack">
+              <div class="panel-header-row">
+                <div>
+                  <h1 class="panel-h1">环境预检与配置</h1>
+                  <p class="panel-desc">只读检测 ADB、外星仔主页与余额接口，不消耗广告次数。</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-run-selfcheck">运行预检</button>
+              </div>
+
+              <div class="check-grid" id="selfcheck-grid">
+                <div class="check-item liquid-glass-card">
+                  <span class="check-name">ADB 连接</span>
+                  <b class="check-state" id="chk-adb">待检测</b>
+                </div>
+                <div class="check-item liquid-glass-card">
+                  <span class="check-name">前台页面</span>
+                  <b class="check-state" id="chk-screen">待检测</b>
+                </div>
+                <div class="check-item liquid-glass-card">
+                  <span class="check-name">主页控件</span>
+                  <b class="check-state" id="chk-page">待检测</b>
+                </div>
+                <div class="check-item liquid-glass-card">
+                  <span class="check-name">余额接口</span>
+                  <b class="check-state" id="chk-oracle">待检测</b>
+                </div>
+              </div>
+
+              <div class="proxy-guard-card liquid-glass-card">
+                <div class="proxy-guard-info">
+                  <div class="proxy-title-row">
+                    <span class="check-name">代理链路守卫</span>
+                    <span class="source-pill" id="proxy-mode-badge">未检测</span>
+                  </div>
+                  <p class="proxy-detail" id="proxy-detail-text">检测 MuMu 全局代理与本机 8080 端口是否联动正常</p>
+                </div>
+                <div class="proxy-guard-actions">
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-fix-proxy">修复断网 / 清代理</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-toggle-capture">开启抓包</button>
+                </div>
+              </div>
+
+              <form class="cfg-form liquid-glass-card" id="cfg-form">
+                <div class="cfg-row">
+                  <label class="cfg-field">
+                    <span>ADB 序列号</span>
+                    <input type="text" id="cfg-serial" class="glass-field" placeholder="127.0.0.1:16384" />
+                  </label>
+                  <div class="cfg-field">
+                    <label for="cfg-rounds">轮数上限</label>
+                    <div class="cfg-stepper liquid-glass-well" role="group" aria-label="轮数上限">
+                      <button type="button" class="step-btn" data-step-target="cfg-rounds" data-step-delta="-5" aria-label="减少轮数上限">−</button>
+                      <input type="number" id="cfg-rounds" class="cfg-num-input num" min="1" max="200" inputmode="numeric" />
+                      <button type="button" class="step-btn" data-step-target="cfg-rounds" data-step-delta="5" aria-label="增加轮数上限">+</button>
+                    </div>
+                  </div>
+                  <div class="cfg-field">
+                    <label for="cfg-minutes">总时长上限（分钟）</label>
+                    <div class="cfg-stepper liquid-glass-well" role="group" aria-label="总时长上限">
+                      <button type="button" class="step-btn" data-step-target="cfg-minutes" data-step-delta="-5" aria-label="减少时长上限">−</button>
+                      <input type="number" id="cfg-minutes" class="cfg-num-input num" min="5" max="240" inputmode="numeric" />
+                      <button type="button" class="step-btn" data-step-target="cfg-minutes" data-step-delta="5" aria-label="增加时长上限">+</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="cfg-foot">
+                  <div class="cfg-switches">
+                    <label class="cfg-switch">
+                      <input type="checkbox" class="glass-toggle" id="cfg-instant" />
+                      <span>到账后立即退出</span>
+                    </label>
+                    <label class="cfg-switch" title="每日超50次防频繁时打开：过滤插屏假等，长冷却自动重启外星仔App">
+                      <input type="checkbox" class="glass-toggle" id="cfg-rate-opt" />
+                      <span>防频繁优化（长冷却重启App）</span>
+                    </label>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm cfg-save-btn" id="btn-save-cfg">保存设置</button>
+                </div>
+              </form>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <!-- 右侧状态栏（多态状态导航 + 实时遥测） -->
+      <aside class="status-rail liquid-glass-panel" data-liquid-lens data-liquid-bezel="20" data-liquid-scale="15" data-liquid-blur="18" aria-label="运行状态栏">
+        <div class="liquid-lens-content rail-inner">
+          <!-- 状态光阵与当前阶段 -->
+          <div class="rail-status-head">
+            <div class="status-badge-row">
+              <span class="status-glyph" id="rail-glyph" data-state="idle" aria-hidden="true">
+                <i></i><i></i><i></i>
+              </span>
+              <span class="rail-phase" id="rail-phase">空闲</span>
+              <span class="rail-elapsed num" id="rail-elapsed">00:00</span>
+            </div>
+            <p class="rail-sub" id="rail-sub">等待操作或读取账号</p>
+          </div>
+
+          <!-- 多状态切换卡组 -->
+          <nav class="rail-tiles" aria-label="右侧状态视图切换">
+            <button type="button" class="rail-tile glass-chosen" data-nav="control" aria-current="page">
+              <div class="tile-top">
+                <span class="tile-label">开始刷</span>
+                <span class="tile-val num" id="tile-round">今日 — / 21 轮</span>
+              </div>
+              <div class="tile-track liquid-glass-well">
+                <div class="tile-fill" id="tile-progress-bar"></div>
+              </div>
+            </button>
+
+            <button type="button" class="rail-tile" data-nav="account">
+              <div class="tile-top">
+                <span class="tile-label">账号信息</span>
+                <span class="tile-badge num" id="tile-acc-count">0 档案</span>
+              </div>
+              <div class="tile-sub num" id="tile-uid">未绑定 UID · 点击管理</div>
+            </button>
+
+            <button type="button" class="rail-tile" data-nav="logs">
+              <div class="tile-top">
+                <span class="tile-label">运行日志</span>
+                <span class="tile-badge num" id="tile-log-count">0 条</span>
+              </div>
+              <div class="tile-sub" id="tile-log-last">暂无实时输出</div>
+            </button>
+
+            <button type="button" class="rail-tile" data-nav="system">
+              <div class="tile-top">
+                <span class="tile-label">环境状态</span>
+                <span class="tile-badge" id="tile-health-badge">未检测</span>
+              </div>
+              <div class="tile-sub" id="tile-health-sub">ADB 与余额链路预检</div>
+            </button>
+          </nav>
+
+          <!-- 底部实时计数 + 快捷启停 -->
+          <div class="rail-foot">
+            <div class="telemetry-pair">
+              <div class="tele-box liquid-glass-card">
+                <span>成功 / 失败</span>
+                <b class="num" id="rail-ok-fail">0 / 0</b>
+              </div>
+              <div class="tele-box liquid-glass-card">
+                <span>今日 / 校验</span>
+                <b class="num" id="rail-verify">— · 0</b>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm rail-action-btn" id="btn-rail-run">
+              开始刷时长
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 原生 <dialog> 改名弹窗 -->
+  <dialog class="ui-dialog ui-dialog-center" id="dlg-rename" aria-labelledby="dlg-rename-title">
+    <form method="dialog" class="dialog-panel liquid-glass-panel">
+      <div class="liquid-lens-content dialog-body">
+        <div class="dialog-head">
+          <h2 id="dlg-rename-title">修改账号备注</h2>
+          <button type="button" class="dialog-close hit-48" data-close-dialog aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <p class="dialog-desc" id="dlg-rename-sub">UID —</p>
+        <input type="text" id="dlg-rename-input" class="glass-field dialog-input" maxlength="24" placeholder="输入备注名称" />
+        <div class="dialog-foot">
+          <button type="button" class="btn btn-glass btn-sm" data-close-dialog>取消</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dlg-rename-confirm">保存备注</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 原生 <dialog> 删除确认弹窗 -->
+  <dialog class="ui-dialog ui-dialog-center" id="dlg-delete" aria-labelledby="dlg-delete-title">
+    <form method="dialog" class="dialog-panel liquid-glass-panel">
+      <div class="liquid-lens-content dialog-body">
+        <div class="dialog-head">
+          <h2 id="dlg-delete-title">移除本地账号档案</h2>
+          <button type="button" class="dialog-close hit-48" data-close-dialog aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <p class="dialog-desc" id="dlg-delete-desc">仅删除本地记录与令牌缓存，不影响游戏内账号本身。</p>
+        <div class="dialog-foot">
+          <button type="button" class="btn btn-glass btn-sm" data-close-dialog>取消</button>
+          <button type="button" class="btn btn-danger btn-sm" id="dlg-delete-confirm">确认删除</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 轻量即时反馈 Toast -->
+  <div class="toast" id="app-toast" role="status" aria-live="polite" hidden>
+    <span class="toast-text" id="toast-text"></span>
+  </div>
+
+  <script type="module" src="./scripts/app.js"></script>
+</body>
+</html>

@@ -1,26 +1,31 @@
-# Python 编译缓存
+# Python & build artifacts
 __pycache__/
-*.pyc
-*.pyo
-
-# PyInstaller 打包产物（体积大，通过 GitHub Releases 发布 exe，不放仓库里）
+*.py[cod]
+*$py.class
+*.egg-info/
 build/
 dist/
-*.spec.bak
+release/
+*.spec
+*.exe
+*.zip
 
-# 运行产生的日志和调试截图（含个人运行数据，不上传）
+# Runtime logs, screenshots & personal credentials
 logs/
 shots/
-*.log
-
-# 每日运行状态（本地记忆文件）
 state.json
+accounts.json
+balance_req.json
+verify_report*.json
+tools/mitm-ca/
+*.pem
+*.p12
+*.cer
+*.key
 
-# 本地工具配置
-.claude/
+# Local IDE, env & dev notes
 .vscode/
 .idea/
-
-# 环境变量与密钥
 .env
-*.key
+_archive/
+app/ui/ui-genome-opt/OPTIMIZATION-PLAN.md

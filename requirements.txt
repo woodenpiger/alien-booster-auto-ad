@@ -1,0 +1,9 @@
+# 外星仔刷时长工具 · 运行与打包依赖（Windows 64 位 / Python 3.11+）
+pywebview>=5.0          # 桌面 GUI（WebView2 / EdgeChromium）
+pythonnet>=3.0          # pywebview 的 WinForms 后端依赖
+uiautomator2>=3.0       # 安卓控件树解析与操作
+adbutils>=2.0           # uiautomator2 依赖的 ADB 客户端
+mitmproxy>=10.0         # 内置 :8080 HTTPS 抓包引擎
+Pillow>=10.0            # 图标生成与文档动画合成
+requests>=2.31          # 常规 HTTP 请求支持
+pyinstaller>=6.0        # 单文件便携 EXE 构建

@@ -1,39 +1,109 @@
 {
-  "adb_path": "D:/Program Files/Netease/MuMu/nx_main/adb.exe",
+  "adb_path": "",
   "adb_serial": "127.0.0.1:16384",
   "app_package": "com.etalien.booster",
   "main_activity": "com.etalien.booster/.ui.MainActivity",
-
-  "main_button_keywords": ["看广告", "领时长"],
-  "retry_button_keywords": ["点击重试", "重新加载"],
+  "ad_activity_markers": [
+    "BeiZiNewRewardVideoActivity",
+    "BeiZiLandingPageActivity",
+    "BeiZiDownloadDialogActivity",
+    "WMPortraitActivity"
+  ],
+  "main_button_keywords": [
+    "看广告",
+    "领时长"
+  ],
+  "retry_button_keywords": [
+    "点击重试",
+    "重新加载"
+  ],
   "loading_keyword": "广告加载中",
-  "finished_keywords": ["已完成", "明日再来", "今日已满", "已达上限", "全部完成"],
-  "button_wait_timeout": 240,
-
-  "watch_button_xy": [540, 1078],
-  "ad_close_xy": [990, 120],
-  "ad_leave_xy": [540, 1332],
-  "ad_giveup_xy": [540, 1101],
-
-  "instant_exit": true,
-
-  "activity_video": "BeiZiNewRewardVideoActivity",
-  "activity_landing": "BeiZiLandingPageActivity",
-  "activity_download": "BeiZiDownloadDialogActivity",
-
-  "video_watch_seconds": 45,
-  "min_ad_watch": 12,
-  "max_ad_watch": 110,
-  "ad_open_timeout": 100,
-  "loading_timeout": 60,
-  "close_attempt_max": 12,
-  "esc_resume_wait": 8,
-  "load_fail_max": 3,
-  "no_progress_rounds_stop": 3,
-
-  "rounds": 30,
-  "max_total_minutes": 40,
-  "round_gap": [3, 6],
-  "tap_jitter_px": 18,
-  "log_dir": "logs"
+  "finished_keywords": [
+    "已完成",
+    "明日再来",
+    "明天再来",
+    "今日已满",
+    "已达上限",
+    "全部完成",
+    "刷完"
+  ],
+  "reward_logcat_patterns": [
+    "onReward\\(\\)",
+    "onRewardVerify",
+    "rewardArrived"
+  ],
+  "reward_hints": [
+    "残忍离开",
+    "坚持退出",
+    "已经获得奖励",
+    "放弃奖励"
+  ],
+  "ad_exit_keywords": [
+    "已经获得奖励",
+    "残忍离开",
+    "坚持退出",
+    "放弃奖励",
+    "跳过广告",
+    "关闭广告",
+    "跳过",
+    "关闭",
+    "退出",
+    "离开"
+  ],
+  "ad_lure_keywords": [
+    "提前领奖",
+    "提前拿奖励",
+    "直接拿奖励",
+    "去领取",
+    "领取奖励",
+    "立即领取",
+    "去体验",
+    "立即下载",
+    "点击下载",
+    "安装"
+  ],
+  "timeouts": {
+    "button_wait": 240,
+    "loading": 60,
+    "ad_open": 60,
+    "reward": 110,
+    "close": 180,
+    "recover": 30
+  },
+  "policy": {
+    "rounds": 40,
+    "max_total_minutes": 40,
+    "round_gap_min": 0.25,
+    "round_gap_max": 0.5,
+    "close_attempts": 12,
+    "load_fail_max": 3,
+    "no_progress_rounds_stop": 5,
+    "tap_jitter_px": 18,
+    "instant_exit": true,
+    "auto_clean_logs": true,
+    "rate_limit_opt": false,
+    "dry_run": false,
+    "verbose": false
+  },
+  "coords": {
+    "watch_button": [
+      540,
+      1078
+    ],
+    "give_up": [
+      540,
+      1101
+    ],
+    "close": [
+      990,
+      120
+    ],
+    "leave": [
+      540,
+      1332
+    ]
+  },
+  "log_dir": "logs",
+  "state_file": "state.json",
+  "mitm_flows": "logs/flows.jsonl"
 }

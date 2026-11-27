@@ -1,0 +1,725 @@
+/* ==========================================================================
+   UI Genome v2.0 — Base, Suzhe Typography & W3C CLReq CJK Typesetting
+   Distilled from: suzhe-ui (Apache-2.0), oh-my-design (MIT),
+   sichengchen/cjk-layout-skills, sofish/typo.css, Modern Web Guidance
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Suzhe production rule: prevent Inter 'calt' from turning 5x5 into 5×5 */
+html *,
+html *::before,
+html *::after {
+  font-feature-settings: "calt" 0 !important;
+}
+
+:root {
+  /* Suzhe Typography & Semantic Defaults (self-contained when injected via optimize_ui) */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Inter", "Microsoft YaHei", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Inter", "Microsoft YaHei", sans-serif;
+  --fs-body: 1.0625rem;
+  --fs-display: clamp(2.25rem, 4.8vw, 4.25rem);
+  --lh-body: 1.56;
+  --lh-cjk-body: 1.62;
+  --track-display: -0.032em;
+  --track-body: -0.011em;
+  --bg: #ffffff;
+  --fg: #1d1d1f;
+  --fg-muted: #6e6e73;
+  --fg-subtle: #86868b;
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --on-accent: #ffffff;
+  --focus: #0071e3;
+  --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
+  --ease-out: cubic-bezier(0, 0, 0.5, 1);
+  --in-oklab: ;
+  --in-oklch: ;
+  color-scheme: light dark;
+  scrollbar-gutter: stable;
+}
+
+/* Suzhe Editorial Hierarchy Helpers (drop-in for any optimized app/panel) */
+.sz-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--track-display);
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.sz-metric {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  font-variant-numeric: tabular-nums;
+}
+.sz-muted {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  background: var(--bg);
+  accent-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  letter-spacing: var(--track-body, -0.011em);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video,
+picture,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ensure grid/flex children never cause horizontal overflow */
+main,
+section,
+article,
+aside,
+header,
+footer,
+nav {
+  min-width: 0;
+}
+
+/* ---------------- Typography hierarchy (Suzhe + Modern Web) ---------------- */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+p,
+blockquote,
+li {
+  text-wrap: pretty;
+}
+
+/* CJK Typesetting (W3C CLReq / oh-my-design / Suzhe) */
+:lang(zh),
+:lang(ja),
+:lang(ko) {
+  letter-spacing: 0;
+  text-autospace: normal;
+  hanging-punctuation: allow-end;
+}
+
+:lang(zh) body,
+:lang(ja) body,
+:lang(ko) body {
+  letter-spacing: 0;
+  line-height: var(--lh-cjk-body, 1.62);
+}
+
+:lang(zh) :is(h1, h2, h3, h4, .store-display, .display, .sz-display),
+:lang(ja) :is(h1, h2, h3, h4, .store-display, .display, .sz-display) {
+  letter-spacing: -0.015em;
+  line-break: strict;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+:lang(zh) :is(h3, h4),
+:lang(ja) :is(h3, h4) {
+  letter-spacing: 0;
+}
+
+:lang(zh) p,
+:lang(ja) p {
+  line-break: strict;
+  overflow-wrap: break-word;
+  line-height: var(--lh-cjk-body, 1.64);
+}
+
+:lang(ko) :is(h1, h2, h3, h4, p, button, a, label) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+
+:lang(ko) :is(h1, h2, h3) {
+  line-height: 1.32;
+}
+
+/* No faux italic on CJK */
+:lang(zh) :is(em, i),
+:lang(ja) :is(em, i),
+:lang(ko) :is(em, i) {
+  font-style: normal;
+}
+
+.num,
+.stat-value,
+.price,
+.p-price,
+.stage-price,
+.story-price,
+.stack-value,
+.beam-metric b,
+.orbit-core b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- Accessibility, focus & forced colors ---------------- */
+/* Suzhe rule: global :focus-visible sets outline only — never mutates border-radius */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 3px;
+}
+
+/* Suppress visual focus ring on programmatic skip-link heading targets */
+:is(h1, main)[tabindex="-1"]:focus {
+  outline: none;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr,
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: var(--pill);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .btn,
+  .glass-panel,
+  .glass-card,
+  .glass-popover,
+  .p-card,
+  dialog {
+    border: 1px solid CanvasText !important;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+
+/* ---------------- Layout primitives ---------------- */
+.wrap {
+  width: min(var(--wrap), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.section {
+  padding-block: var(--section-y);
+  position: relative;
+}
+
+.section-white {
+  background: var(--ground-white, #ffffff);
+  color: var(--fg);
+}
+
+.section-alt,
+.section-gray {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+
+.section-inverse,
+.section-black {
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+  --section-fg: var(--fg-inverse);
+  --section-muted: color-mix(in oklab, var(--fg-inverse) 68%, transparent);
+  --section-subtle: color-mix(in oklab, var(--fg-inverse) 48%, transparent);
+}
+
+.section-inverse .lead,
+.section-inverse .sec-head .lead {
+  color: color-mix(in oklab, var(--fg-inverse) 72%, transparent);
+}
+
+.accent-text {
+  color: var(--fg-muted);
+}
+
+/* ---------------- Sticky Navigation ---------------- */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  min-block-size: var(--nav-h);
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.nav-in {
+  min-block-size: var(--nav-h);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: min(var(--wrap-nav, 1200px), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-inline: auto;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+.nav-links a {
+  position: relative;
+  padding-block: 8px;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.nav-links a:hover {
+  color: var(--fg);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-login {
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+
+.nav-login:hover {
+  color: var(--fg);
+  background: var(--state-hover);
+}
+
+.nav-burger {
+  display: none;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: var(--r-sm);
+  color: var(--fg);
+}
+
+/* ---------------- Actions & Pill Buttons ---------------- */
+/* Modern web guidance: never fix height on text-containing controls; use min-block-size */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--btn-radius, var(--pill));
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    scale var(--dur-1) var(--ease-out);
+}
+
+.btn:active {
+  scale: 0.97;
+}
+
+.btn-sm {
+  min-block-size: 34px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.btn-md {
+  min-block-size: 40px;
+  padding: 9px 18px;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.btn-lg {
+  min-block-size: 48px;
+  padding: 12px 24px;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.btn-xl {
+  min-block-size: 52px;
+  padding: 14px 28px;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.btn-secondary:hover {
+  background: var(--state-hover);
+  border-color: var(--fg-subtle);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--fg-muted);
+  padding-inline: 10px;
+}
+
+.btn-ghost:hover {
+  color: var(--fg);
+  background: var(--state-hover);
+}
+
+.btn-ink {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.btn-ink:hover {
+  background: color-mix(in oklab, var(--fg) 88%, var(--bg));
+}
+
+.btn-glass {
+  border: 0;
+  color: var(--fg);
+  background: var(--glass-control, rgba(255, 255, 255, 0.55));
+  -webkit-backdrop-filter: var(--glass-blur-control, blur(14px));
+  backdrop-filter: var(--glass-blur-control, blur(14px));
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim, rgba(255, 255, 255, 0.85)),
+    0 0 0 1px var(--glass-edge, rgba(17, 24, 39, 0.1)),
+    0 1px 2px var(--glass-contact, rgba(15, 23, 42, 0.06));
+}
+
+.btn-glass:hover {
+  background: color-mix(in oklab, var(--fg) 10%, var(--glass-control, rgba(255, 255, 255, 0.72)));
+}
+
+.btn[disabled],
+.btn[aria-disabled="true"] {
+  opacity: 0.38;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: translate var(--dur-1) var(--ease);
+}
+
+.btn:hover .icon-nudge {
+  translate: 2px 0;
+}
+
+/* Text link with Suzhe CSS chevron */
+.tlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--link);
+  font-size: 1rem;
+  font-weight: 500;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.tlink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Lens button shapes */
+[data-lens="restraint"] .btn {
+  border-radius: var(--pill);
+}
+[data-lens="material3"] .btn {
+  border-radius: var(--pill);
+}
+[data-lens="cjk"] .btn {
+  border-radius: var(--r-md);
+  font-weight: 600;
+}
+[data-lens="obsidian"] .btn {
+  border-radius: var(--pill);
+}
+
+/* ---------------- Section headers ---------------- */
+.eyebrow {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--eyebrow-color, var(--accent));
+}
+
+.h2 {
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+
+.h3 {
+  font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+  line-height: 1.28;
+}
+
+.lead {
+  color: var(--fg-muted);
+  font-size: clamp(0.9375rem, 1.25vw, 1.0625rem);
+  line-height: 1.62;
+  max-width: 54ch;
+}
+
+.sec-head {
+  max-width: 720px;
+  margin-bottom: clamp(28px, 3.6vw, 44px);
+}
+
+.sec-head .lead {
+  margin-top: 12px;
+}
+
+.sec-head.is-center {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.sec-head.is-center .lead {
+  margin-inline: auto;
+}
+
+/* ---------------- Progressive Reveal (No-JS safe!) ---------------- */
+/* Only hides when JS actively opted-in AND reduced motion is NOT active */
+@media (prefers-reduced-motion: no-preference) {
+  .js .reveal {
+    opacity: 0;
+    translate: 0 18px;
+    transition: opacity 420ms var(--ease-out), translate 480ms var(--ease-out);
+  }
+  .js .reveal.is-in {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Mobile iOS auto-zoom prevention (Suzhe checklist #1) */
+@media (max-width: 734px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ---------------- Render Budget & Accessibility Fallbacks ---------------- */
+@media (prefers-reduced-transparency: reduce) {
+  .nav,
+  .glass-panel,
+  .glass-card,
+  .glass-popover,
+  .glass-control,
+  .glass-primary,
+  .btn-glass,
+  .liquid-lens,
+  .liquid-glass,
+  .floating-nav,
+  .cart-sheet,
+  .modal-dialog {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+html[data-perf="lite"] :is(
+  .nav,
+  .glass-panel,
+  .glass-card,
+  .glass-popover,
+  .glass-control,
+  .glass-primary,
+  .btn-glass,
+  .liquid-lens,
+  .liquid-glass,
+  .floating-nav
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-perf="lite"] .lg-glints,
+html[data-perf="lite"] .prism-rim-canvas {
+  display: none !important;
+}
+
+/* Custom subtle scrollbars (modern-web-guidance dark-mode) */
+:root {
+  scrollbar-color: var(--line-strong) transparent;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}

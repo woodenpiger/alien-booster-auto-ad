@@ -1,0 +1,387 @@
+/* ==========================================================================
+   UI Genome v2.0 — Material Design 3 Behavioral Rigor & Modern Top-Layer Layer
+   Distilled from: material-design-3-ui-skill + Modern Web Guidance
+   Rules:
+     - State layers: hover 8%, focus 10%, pressed 10%, disabled 38%
+     - Touch targets: >= 48dp hit area via pseudo-element slop where visual < 48px
+     - Adaptive window size classes: <600 / 600-839 / 840-1199 / 1200-1599 / >=1600
+     - Native <dialog> top-layer modal & side/bottom sheet animations via
+       @starting-style + transition-behavior: allow-discrete + overscroll-behavior
+   ========================================================================== */
+
+:root {
+  --state-hover: color-mix(in oklab, var(--fg) 8%, transparent);
+  --state-focus: color-mix(in oklab, var(--fg) 10%, transparent);
+  --state-pressed: color-mix(in oklab, var(--fg) 10%, transparent);
+  --scrim: rgba(9, 11, 15, 0.42);
+
+  /* Analytical spring curve (stiffness ~380, damping ~30) with cubic-bezier fallback */
+  --spring-fallback: cubic-bezier(0.22, 1.06, 0.36, 1);
+  --spring-snappy: linear(
+    0, 0.092 3%, 0.324 7%, 0.618 12%, 0.858 18%, 0.996 24%,
+    1.045 31%, 1.036 39%, 1.011 50%, 0.997 64%, 1.001 82%, 1
+  );
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* ---------------- 48dp Interactive Hit Targets (MD3 Accessibility) ---------------- */
+.hit-48,
+.bag,
+.lens-toggle,
+.nav-burger,
+.dialog-close,
+.swatch,
+.finish,
+.qty button,
+.filter-chip,
+.p-add {
+  position: relative;
+}
+
+.hit-48::after,
+.bag::after,
+.lens-toggle::after,
+.dialog-close::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+}
+
+.swatch::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+
+.finish::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+}
+
+.qty button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+.p-add::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+  border-radius: inherit;
+}
+
+/* ---------------- MD3 State Layer Mixin ---------------- */
+.md3-interactive {
+  position: relative;
+  isolation: isolate;
+}
+
+.md3-interactive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 150ms var(--ease);
+}
+
+.md3-interactive:hover::before {
+  opacity: 0.05;
+}
+
+.md3-interactive:active::before {
+  opacity: 0.1;
+}
+
+/* ---------------- Native <dialog> Modal & Sheet (Modern Web Guidance) ---------------- */
+dialog.ui-dialog {
+  padding: 0;
+  border: 0;
+  color: var(--fg);
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-exit);
+  transition-behavior: allow-discrete;
+}
+
+dialog.ui-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ui-dialog::backdrop {
+  background: rgba(9, 11, 15, 0);
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog.ui-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-glide);
+}
+
+dialog.ui-dialog[open]:where(:not([data-closing]))::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  dialog.ui-dialog[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+  dialog.ui-dialog[open]:where(:not([data-closing]))::backdrop {
+    background: rgba(9, 11, 15, 0);
+    -webkit-backdrop-filter: blur(0px);
+    backdrop-filter: blur(0px);
+  }
+}
+
+/* Centered Modal Variant (Quick-View / Checkout) */
+dialog.ui-dialog-center {
+  margin: auto;
+  width: min(920px, calc(100vw - 32px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ui-dialog-center {
+    transform: translateY(14px) scale(0.96);
+  }
+  dialog.ui-dialog-center[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+    transition-timing-function: var(--spring-fallback);
+    transition-timing-function: var(--spring-snappy);
+  }
+  @starting-style {
+    dialog.ui-dialog-center[open]:where(:not([data-closing])) {
+      transform: translateY(14px) scale(0.96);
+    }
+  }
+}
+
+/* Side Sheet (>=840px) -> Bottom Sheet (<840px) Variant (MD3 Adaptive) */
+dialog.ui-dialog-sheet {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  width: min(460px, 100vw);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ui-dialog-sheet {
+    transform: translateX(36px);
+  }
+  dialog.ui-dialog-sheet[open]:where(:not([data-closing])) {
+    transform: translateX(0);
+  }
+  @starting-style {
+    dialog.ui-dialog-sheet[open]:where(:not([data-closing])) {
+      transform: translateX(36px);
+    }
+  }
+}
+
+@media (max-width: 839px) {
+  dialog.ui-dialog-sheet {
+    margin: auto 0 0 0;
+    width: 100vw;
+    height: auto;
+    max-height: 90dvh;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.ui-dialog-sheet {
+      transform: translateY(40px);
+    }
+    dialog.ui-dialog-sheet[open]:where(:not([data-closing])) {
+      transform: translateY(0);
+    }
+    @starting-style {
+      dialog.ui-dialog-sheet[open]:where(:not([data-closing])) {
+        transform: translateY(40px);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.ui-dialog,
+  dialog.ui-dialog::backdrop {
+    transition-duration: 100ms;
+    transform: none !important;
+  }
+}
+
+/* ---------------- MD3 Snackbar / Toast (top-center pill, role=status) ---------------- */
+.toast {
+  position: fixed;
+  top: calc(var(--nav-h) + 14px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 150;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 6px 10px 6px 16px;
+  border-radius: var(--pill);
+  background: rgba(24, 24, 27, 0.9);
+  color: #f5f5f7;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 16px 40px -10px rgba(0, 0, 0, 0.36);
+  font-size: 0.875rem;
+  max-width: min(92vw, 480px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-drop 260ms var(--ease-glide) both;
+  }
+}
+
+.toast .icon {
+  color: #34d399;
+  flex: none;
+}
+
+.toast-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast-action {
+  flex: none;
+  min-block-size: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: background-color 150ms var(--ease);
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+@keyframes toast-drop {
+  from {
+    opacity: 0;
+    translate: -50% -10px;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+}
+
+/* ---------------- Smooth Accordion via grid-template-rows (0fr -> 1fr) ---------------- */
+.accordion-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.accordion-trigger {
+  width: 100%;
+  min-block-size: 56px;
+  padding: 18px 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: start;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.accordion-trigger:hover {
+  color: var(--accent);
+}
+
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-glide);
+}
+
+.accordion-item[data-open="1"] .accordion-panel {
+  grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+  overflow: hidden;
+}
+
+.accordion-inner p {
+  padding-bottom: 20px;
+  color: var(--fg-muted);
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  max-width: 62ch;
+}
+
+.accordion-plus {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.accordion-plus::before,
+.accordion-plus::after {
+  content: "";
+  position: absolute;
+  inset: 50% 1px auto;
+  height: 1.5px;
+  background: var(--fg-muted);
+  border-radius: 1px;
+  translate: 0 -50%;
+}
+
+.accordion-plus::after {
+  rotate: 90deg;
+  transition: rotate 220ms var(--ease-glide), opacity 180ms var(--ease);
+}
+
+.accordion-item[data-open="1"] .accordion-plus::after {
+  rotate: 0deg;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion-panel,
+  .accordion-plus::after {
+    transition-duration: 0.01ms;
+  }
+}
