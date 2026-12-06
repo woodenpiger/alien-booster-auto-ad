@@ -65,9 +65,14 @@ def main(argv=None) -> int:
         runner.shutdown()
         log.close()
         cleaned = cleanup_run_artifacts(app_root(), cfg)
-        if any(cleaned.values()) or getattr(cfg.policy, "auto_clean_logs", True):
+        if any(cleaned.values()):
             print(
                 f"✓ 已自动清理运行日志({cleaned['logs']})、抓包日志与快照({cleaned['shots']})，代理已恢复直连",
+                flush=True,
+            )
+        else:
+            print(
+                f"✓ 代理已恢复直连，本次运行日志已保留至 {app_root() / cfg.log_dir}（请定期清理）",
                 flush=True,
             )
     return 0
@@ -100,10 +105,19 @@ def _refresh_balance(cfg, log) -> int:
             offset = 0
 
     adb = Adb(cfg.adb_path, cfg.adb_serial)
-    adb.ensure_server()
+    discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+    if discovered:
+        cfg.adb_serial = discovered
     adb.shell("am", "force-stop", cfg.app_package)
     _t.sleep(1.0)
-    adb.shell("am", "start", "-n", cfg.main_activity)
+    launch_act = getattr(cfg, "launch_activity", "") or cfg.main_activity
+    try:
+        adb.shell("am", "start", "-n", launch_act)
+    except Exception:
+        if launch_act != cfg.main_activity:
+            adb.shell("am", "start", "-n", cfg.main_activity)
+        else:
+            raise
     log.info(f"等待 App 启动并发出 remain/duration（最长 40s，流文件 {flows}）…")
 
     best = None
@@ -177,7 +191,9 @@ def _selfcheck(cfg, log) -> int:
 
     ok = True
     adb = Adb(cfg.adb_path, cfg.adb_serial)
-    adb.ensure_server()
+    discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+    if discovered:
+        cfg.adb_serial = discovered
     dev = Device(cfg, log)
     if not dev.connect():
         log.info("✗ adb/u2 连接失败")
@@ -230,7 +246,9 @@ def _dry(cfg, log) -> int:
     from .device import Device
 
     adb = Adb(cfg.adb_path, cfg.adb_serial)
-    adb.ensure_server()
+    discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+    if discovered:
+        cfg.adb_serial = discovered
     dev = Device(cfg, log)
     if not dev.connect():
         return 1

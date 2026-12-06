@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .adb import Adb
-from .config import resolve_adb_path
+from .config import is_auto_serial, resolve_adb_path
 
 MAIN, AD, LANDING, DOWNLOAD, OTHER = "MAIN", "AD", "LANDING", "DOWNLOAD", "OTHER"
 
@@ -79,14 +80,35 @@ class Device:
                 os.environ["ADBUTILS_ADB_PATH"] = self.cfg.adb_path
             import uiautomator2 as u2  # 延迟导入
 
+            # 自动模式或目标端口未监听时先快筛并自动发现活跃模拟器端口，
+            # 避免直接 u2.connect("auto") 或离线端口卡死 6~10s 触发界面超时。
+            if self.cfg.adb_path and (
+                is_auto_serial(self.cfg.adb_serial)
+                or not Adb._loopback_port_open(self.cfg.adb_serial)
+            ):
+                discovered = Adb(self.cfg.adb_path, self.cfg.adb_serial).ensure_server(
+                    getattr(self.cfg, "adb_serials", None)
+                )
+                if discovered:
+                    self.cfg.adb_serial = discovered
+
+            if is_auto_serial(self.cfg.adb_serial):
+                self.log.info("✗ 未检测到在线模拟器（自动发现无可用端口）")
+                return False
+
             try:
                 self.d = u2.connect(self.cfg.adb_serial)
                 _ = self.d.info
             except Exception:
                 if self.cfg.adb_path:
-                    discovered = Adb(self.cfg.adb_path, self.cfg.adb_serial).ensure_server()
+                    discovered = Adb(self.cfg.adb_path, self.cfg.adb_serial).ensure_server(
+                        getattr(self.cfg, "adb_serials", None)
+                    )
                     if discovered:
                         self.cfg.adb_serial = discovered
+                if is_auto_serial(self.cfg.adb_serial):
+                    self.log.info("✗ 未检测到在线模拟器（自动发现无可用端口）")
+                    return False
                 self.d = u2.connect(self.cfg.adb_serial)
                 _ = self.d.info
             self.d.settings["wait_timeout"] = 3.0
@@ -108,9 +130,49 @@ class Device:
             return self.connect()
 
     # ------------------------------------------------------------ 前台
+    _FOCUS_WIN_RE = re.compile(
+        r"mCurrentFocus=Window\{[^\}]*\s+(?P<package>[^\s/]+)/(?P<activity>[^\s\}]+)\}"
+    )
+    _FOCUS_APP_RE = re.compile(
+        r"mFocusedApp=ActivityRecord\{[^\}]*\s+(?P<package>[^\s/]+)/(?P<activity>[^\s\}]+)"
+    )
+    _RESUMED_ACT_RE = re.compile(
+        r"(?:topResumedActivity|mResumedActivity)[=:]\s*ActivityRecord\{[^\}]*\s+(?P<package>[^\s/]+)/(?P<activity>[^\s\}]+)"
+    )
+
+    @classmethod
+    def _parse_focus_output(cls, out: str) -> dict:
+        if not out:
+            return {}
+        for pat in (cls._FOCUS_WIN_RE, cls._FOCUS_APP_RE, cls._RESUMED_ACT_RE):
+            m = pat.search(out)
+            if m:
+                return {"package": m.group("package"), "activity": m.group("activity")}
+        return {}
+
     def app_current(self) -> dict:
+        """快速获取当前前台包名与 Activity（兼容 Android 12–15，避免 adbutils 在 Android 15 退化到 5s 的 dumpsys activity top）。"""
+        d = self.d
+        if d is None:
+            return {}
+        adb_dev = getattr(d, "adb_device", None)
+        if adb_dev is not None:
+            try:
+                out = adb_dev.shell(["dumpsys", "window", "displays"])
+                parsed = self._parse_focus_output(out)
+                if parsed:
+                    return parsed
+            except Exception:
+                pass
+            try:
+                out2 = adb_dev.shell(["dumpsys", "activity", "activities"])
+                parsed2 = self._parse_focus_output(out2)
+                if parsed2:
+                    return parsed2
+            except Exception:
+                pass
         try:
-            return self.d.app_current() or {}
+            return d.app_current() or {}
         except Exception:
             return {}
 
@@ -118,6 +180,26 @@ class Device:
     def activity_full(self) -> str:
         cur = self.app_current()
         return f"{cur.get('package') or ''}/{cur.get('activity') or ''}"
+
+    # 外星仔包内明确属于广告/开屏的 Activity 关键字（用于区分广告页与 PCSettingActivity 等普通内部页）
+    _AD_ACTIVITY_TOKENS = (
+        "adactivity",
+        "reward",
+        "beizi",
+        "sigmob",
+        "pangle",
+        "bytedance",
+        "toutiao",
+        "ksad",
+        "gdt",
+        "mbridge",
+        "stub_standard",
+        "wmportrait",
+        "portraitad",
+        "interstitial",
+        "splash",
+        "cj.mobile",
+    )
 
     def screen_state(self, use_cache: bool = True) -> str:
         """前台归类：MAIN / AD / LANDING / DOWNLOAD / OTHER。"""
@@ -130,6 +212,7 @@ class Device:
         act = cur.get("activity") or ""
         full = f"{pkg}/{act}"
         low = full.lower()
+        act_low = act.lower()
         if self.cfg.app_package not in full and "beizi" not in low and "cj.mobile" not in low:
             st = OTHER
         elif self.cfg.main_activity.split("/")[-1] in full \
@@ -139,6 +222,16 @@ class Device:
             st = LANDING
         elif "Download" in full:
             st = DOWNLOAD
+        elif (
+            self.cfg.app_package in pkg
+            and not any(tok in act_low for tok in self._AD_ACTIVITY_TOKENS)
+            and (
+                ".ui." in act_low
+                or any(k in act_low for k in ("setting", "login", "pay", "recharge", "order", "profile", "about", "help", "mine", "account"))
+            )
+        ):
+            # 外星仔自身设置页/登录页/充值页等（如 PCSettingActivity）绝不当作广告页
+            st = OTHER
         else:
             st = AD
         self._state_cache = (time.time(), st)

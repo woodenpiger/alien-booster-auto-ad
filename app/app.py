@@ -48,9 +48,9 @@ import webview  # noqa: E402
 from alienbooster import ui as ui_mod  # noqa: E402
 from alienbooster.adb import Adb  # noqa: E402
 from alienbooster.balance import BalanceOracle  # noqa: E402
-from alienbooster.config import app_root, load_config  # noqa: E402
+from alienbooster.config import app_root, is_auto_serial, load_config, normalize_serial  # noqa: E402
 from alienbooster.device import Device  # noqa: E402
-from alienbooster.logutil import Log, cleanup_run_artifacts  # noqa: E402
+from alienbooster.logutil import Log, cleanup_run_artifacts, get_logs_summary  # noqa: E402
 from alienbooster.proxy import (  # noqa: E402
     ManagedCapture,
     clear_android_proxy,
@@ -230,6 +230,12 @@ class Bridge:
         self._stop.set()
         self._status_stop.set()
         self._evt.set()
+        t = self._thread
+        if t is not None and t.is_alive():
+            try:
+                t.join(timeout=3.0)
+            except Exception:
+                pass
         r = self._runner
         if r is not None:
             try:
@@ -238,7 +244,7 @@ class Bridge:
                 pass
         try:
             cfg = self._load_cfg_safe()
-            self._capture.disable(cfg, ROOT, clean_flows=bool(getattr(cfg.policy, "auto_clean_logs", True)))
+            self._capture.disable(cfg, ROOT)
         except Exception:
             cfg = None
             try:
@@ -331,6 +337,9 @@ class Bridge:
         if "防频繁限制" in body or "防频繁冷却" in body:
             with self._lock:
                 self._state["phase"] = "防频繁冷却中"
+        if "白屏卡死" in body:
+            with self._lock:
+                self._state["phase"] = "白屏卡死·提前退出"
         if "广告加载失败" in body or "广告未填充" in body or "点击重试" in body:
             with self._lock:
                 self._state["phase"] = "加载失败·重试中"
@@ -597,11 +606,22 @@ class Bridge:
             try:
                 cfg = self._load_cfg_safe()
                 adb = Adb(cfg.adb_path, cfg.adb_serial)
-                adb.ensure_server()
+                discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+                if discovered and discovered != cfg.adb_serial:
+                    cfg.adb_serial = discovered
+                    with self._lock:
+                        self._state["serial"] = discovered
+                        self._dirty = True
                 dev = Device(cfg, _MemLog())
                 if not dev.connect():
-                    box["err"] = "模拟器未连接（请检查 MuMu 及 ADB 端口）"
+                    hint = cfg.adb_serial if not is_auto_serial(cfg.adb_serial) else "自动识别"
+                    box["err"] = f"模拟器未连接（当前：{hint}，请确认 MuMu 已启动或点击顶部 ↻ 重新扫描）"
                     return
+                if dev.cfg.adb_serial and dev.cfg.adb_serial != self._state.get("serial"):
+                    with self._lock:
+                        self._state["serial"] = dev.cfg.adb_serial
+                        self._dirty = True
+                box["serial"] = dev.cfg.adb_serial
                 box["connected"] = True
                 st = dev.screen_state(use_cache=False)
                 box["on_main"] = st == "MAIN"
@@ -734,7 +754,10 @@ class Bridge:
                     self._state["duration_note"] = ""
                     self._state["phase"] = "空闲"
                 if cfg:
-                    self._state["serial"] = cfg.adb_serial
+                    if not is_auto_serial(cfg.adb_serial):
+                        self._state["serial"] = cfg.adb_serial
+                    elif not self._state.get("serial"):
+                        self._state["serial"] = "auto"
                     if not self._state["running"]:
                         self._state["target_rounds"] = cfg.policy.rounds
             return None
@@ -752,7 +775,12 @@ class Bridge:
             self._state["today_rounds"] = info["today_rounds"]
             self._state["first_seen"] = info["first_seen"]
             self._state["last_seen"] = info["last_seen"]
-            self._state["serial"] = info["serial"] or (cfg.adb_serial if cfg else "")
+            if not self._state.get("serial") or is_auto_serial(self._state.get("serial")):
+                self._state["serial"] = (
+                    (cfg.adb_serial if (cfg and not is_auto_serial(cfg.adb_serial)) else "")
+                    or (info["serial"] if not is_auto_serial(info.get("serial")) else "")
+                    or "auto"
+                )
             self._state["stages"] = info["stages"]
             self._state["total_done"] = info["total_done"]
             self._state["total_cap"] = info["total_cap"]
@@ -859,20 +887,8 @@ class Bridge:
                         self._emit_log("⚠ " + pst.get("heal_msg", "已清理失效代理"))
                 r = self._runner
                 oracle = getattr(r, "oracle", None) if r is not None else None
-                dev = getattr(r, "dev", None) if r is not None else None
-                page_applied = False
-                if dev is not None and cfg is not None:
-                    st = dev.screen_state(use_cache=False)
-                    if st == "MAIN":
-                        nodes = dev.dump(retry=0)
-                        page = ui_mod.parse_main_page(nodes, cfg) if nodes else None
-                        if page is not None:
-                            do_snap = (time.time() - last_snap) > 20
-                            if do_snap:
-                                last_snap = time.time()
-                            self._on_page_update(page) if do_snap else self._apply_page_light(page)
-                            page_applied = True
-                if not page_applied and oracle is not None and getattr(oracle, "available", False):
+                # 仅通过只读余额接口刷新后台状态；不在后台线程并发访问 r.dev (uiautomator2 非线程安全)
+                if oracle is not None and getattr(oracle, "available", False):
                     q = oracle.query()
                     if q.ok and q.remain is not None:
                         with self._lock:
@@ -930,6 +946,10 @@ class Bridge:
                     try:
                         cfg = self._load_cfg_safe()
                         pst = heal_dead_proxy(cfg, ROOT, managed=self._capture)
+                        if cfg.adb_serial and not is_auto_serial(cfg.adb_serial):
+                            with self._lock:
+                                self._state["serial"] = cfg.adb_serial
+                                self._dirty = True
                         self._apply_proxy_state(pst)
 
                         d_now = self._acc_load()
@@ -1090,7 +1110,12 @@ class Bridge:
             d["current"] = target_uid
             self._acc_save(d)
 
-            if existing.get("serial") and existing["serial"] != cfg.adb_serial:
+            if (
+                existing.get("serial")
+                and not is_auto_serial(existing["serial"])
+                and existing["serial"] != cfg.adb_serial
+                and Adb._loopback_port_open(existing["serial"])
+            ):
                 cfg.adb_serial = existing["serial"]
                 cfg.save(CONFIG_PATH)
             if existing.get("balance_req"):
@@ -1355,9 +1380,18 @@ class Bridge:
             if not acc:
                 return {"ok": False, "msg": "账号不存在"}
             cfg = self._load_cfg_safe()
-            if acc.get("serial"):
-                cfg.adb_serial = acc["serial"]
+            acc_ser = acc.get("serial") or ""
+            if (
+                acc_ser
+                and not is_auto_serial(acc_ser)
+                and acc_ser != cfg.adb_serial
+                and Adb._loopback_port_open(acc_ser)
+            ):
+                cfg.adb_serial = acc_ser
                 cfg.save(CONFIG_PATH)
+                with self._lock:
+                    self._state["serial"] = acc_ser
+                    self._dirty = True
             if acc.get("balance_req"):
                 BALANCE_REQ_PATH.write_text(
                     json.dumps(acc["balance_req"], ensure_ascii=False, indent=2),
@@ -1661,9 +1695,16 @@ class Bridge:
                         return {"ok": False, "msg": en.get("msg") or "开启抓包失败"}
                     started_temp = True
                 adb = Adb(cfg.adb_path, cfg.adb_serial)
+                discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+                if discovered:
+                    cfg.adb_serial = discovered
                 adb.shell("am", "force-stop", cfg.app_package, timeout=15)
                 time.sleep(1.0)
-                adb.shell("am", "start", "-n", cfg.main_activity, timeout=15)
+                launch_act = getattr(cfg, "launch_activity", "") or cfg.main_activity
+                try:
+                    adb.shell("am", "start", "-n", launch_act, timeout=15)
+                except Exception:
+                    adb.shell("am", "start", "-n", cfg.main_activity, timeout=15)
 
                 deadline = time.time() + 18.0
                 while time.time() < deadline:
@@ -1783,6 +1824,10 @@ class Bridge:
             return {"ok": False, "msg": "任务已在运行中"}
         try:
             cfg = self._load_cfg_safe()
+            if is_auto_serial(cfg.adb_serial):
+                st_ser = self._state.get("serial") or ""
+                if not is_auto_serial(st_ser):
+                    cfg.adb_serial = st_ser
             target = max(1, int(rounds))
             cfg.policy.rounds = target
             log = Log(LOGS_DIR, verbose=True)
@@ -1835,6 +1880,8 @@ class Bridge:
                 except Exception:
                     pass
                 with self._lock:
+                    if cfg.adb_serial and not is_auto_serial(cfg.adb_serial):
+                        self._state["serial"] = cfg.adb_serial
                     self._state["phase"] = "执行中"
                     self._dirty = True
                 self._evt.set()
@@ -1889,7 +1936,11 @@ class Bridge:
                     cleaned = cleanup_run_artifacts(ROOT, cfg, LOGS_DIR)
                     if any(cleaned.values()):
                         self._emit_log(
-                            f"[{time.strftime('%H:%M:%S')}] ✓ 已自动清理本次运行日志、抓包日志与模拟器代理"
+                            f"[{time.strftime('%H:%M:%S')}] ✓ 已自动清理本次运行日志与抓包缓存"
+                        )
+                    elif not getattr(cfg.policy, "auto_clean_logs", False) or os.environ.get("ALIEN_KEEP_LOGS") == "1":
+                        self._emit_log(
+                            f"[{time.strftime('%H:%M:%S')}] ✓ 运行日志已保留至 logs 文件夹（代理已恢复直连，请定期清理旧日志）"
                         )
                 except Exception:
                     pass
@@ -1927,7 +1978,12 @@ class Bridge:
             pst = heal_dead_proxy(cfg, ROOT, managed=self._capture)
             self._apply_proxy_state(pst)
             adb = Adb(cfg.adb_path, cfg.adb_serial)
-            adb.ensure_server()
+            discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+            if discovered and discovered != cfg.adb_serial:
+                cfg.adb_serial = discovered
+                with self._lock:
+                    self._state["serial"] = discovered
+                    self._dirty = True
             dev = Device(cfg, _MemLog())
             page_remain = None
             dev_uid = ""
@@ -2044,10 +2100,12 @@ class Bridge:
                 "config": {
                     "adb_path": cfg.adb_path,
                     "adb_serial": cfg.adb_serial,
+                    "adb_serials": list(getattr(cfg, "adb_serials", None) or []),
                     "rounds": int(cfg.policy.rounds),
                     "max_total_minutes": int(cfg.policy.max_total_minutes),
                     "instant_exit": bool(cfg.policy.instant_exit),
                     "rate_limit_opt": bool(getattr(cfg.policy, "rate_limit_opt", False)),
+                    "auto_clean_logs": bool(getattr(cfg.policy, "auto_clean_logs", False)),
                 },
             }
         except Exception as e:
@@ -2058,8 +2116,18 @@ class Bridge:
         try:
             patch = patch or {}
             cfg = self._load_cfg_safe()
-            if "adb_serial" in patch and str(patch["adb_serial"]).strip():
-                cfg.adb_serial = str(patch["adb_serial"]).strip()
+            if "adb_serial" in patch:
+                norm_ser = normalize_serial(str(patch["adb_serial"]))
+                cfg.adb_serial = norm_ser
+                if not is_auto_serial(norm_ser):
+                    serials = [
+                        normalize_serial(s)
+                        for s in (getattr(cfg, "adb_serials", None) or [])
+                        if not is_auto_serial(s)
+                    ]
+                    if norm_ser not in serials:
+                        serials.append(norm_ser)
+                    cfg.adb_serials = serials
             if "adb_path" in patch and str(patch["adb_path"]).strip():
                 cfg.adb_path = str(patch["adb_path"]).strip()
             if "rounds" in patch:
@@ -2070,6 +2138,8 @@ class Bridge:
                 cfg.policy.instant_exit = bool(patch["instant_exit"])
             if "rate_limit_opt" in patch:
                 cfg.policy.rate_limit_opt = bool(patch["rate_limit_opt"])
+            if "auto_clean_logs" in patch:
+                cfg.policy.auto_clean_logs = bool(patch["auto_clean_logs"])
             errs = cfg.validate()
             if errs:
                 return {"ok": False, "msg": "；".join(errs)}
@@ -2093,6 +2163,177 @@ class Bridge:
             _err("save_config", e)
             return {"ok": False, "msg": repr(e)}
 
+    def list_devices(self) -> dict:
+        """四层自动发现本机全部 MuMu 多开实例、已连 ADB 设备与用户自定义端口。"""
+        try:
+            cfg = self._load_cfg_safe()
+            serials = [
+                normalize_serial(s)
+                for s in (getattr(cfg, "adb_serials", None) or [])
+                if not is_auto_serial(s)
+            ]
+            active_hint = cfg.adb_serial
+            if is_auto_serial(active_hint):
+                st_ser = self._state.get("serial") or ""
+                if not is_auto_serial(st_ser):
+                    active_hint = st_ser
+            adb = Adb(cfg.adb_path, active_hint)
+            items = adb.probe_devices(serials, preferred_package=cfg.app_package)
+            rec = adb.recommend_serial(
+                items,
+                current_serial=active_hint,
+                configured_serials=serials,
+                preferred_package=cfg.app_package,
+            )
+            current = rec or ("" if is_auto_serial(active_hint) else active_hint)
+            if current and current != self._state.get("serial"):
+                with self._lock:
+                    self._state["serial"] = current
+                    self._dirty = True
+                self._evt.set()
+            return {
+                "ok": True,
+                "current": current or "auto",
+                "configured": cfg.adb_serial,
+                "online_count": sum(1 for x in items if x.get("online")),
+                "devices": items,
+            }
+        except Exception as e:
+            _err("list_devices", e)
+            return {
+                "ok": False,
+                "msg": repr(e),
+                "current": self._state.get("serial") or "auto",
+                "configured": "auto",
+                "online_count": 0,
+                "devices": [],
+            }
+
+    def switch_device(self, serial: str) -> dict:
+        """切换当前控制的模拟器端口（支持具体端口/序列号或 'auto' 自动发现），并立即刷新状态。"""
+        try:
+            if self._state.get("running") or (self._thread is not None and self._thread.is_alive()):
+                return {"ok": False, "msg": "任务运行中暂不可切换模拟器端口，请先停止"}
+            target = normalize_serial(serial)
+            cfg = self._load_cfg_safe()
+            serials = [
+                normalize_serial(s)
+                for s in (getattr(cfg, "adb_serials", None) or [])
+                if not is_auto_serial(s)
+            ]
+            if is_auto_serial(target):
+                cfg.adb_serial = "auto"
+                cfg.save(CONFIG_PATH)
+                adb = Adb(cfg.adb_path, "auto")
+                items = adb.probe_devices(serials, preferred_package=cfg.app_package)
+                resolved = adb.recommend_serial(
+                    items,
+                    current_serial="auto",
+                    configured_serials=serials,
+                    preferred_package=cfg.app_package,
+                )
+                active = resolved or "auto"
+                if resolved:
+                    cfg.adb_serial = resolved
+                with self._lock:
+                    self._state["serial"] = active
+                    self._dirty = True
+                pst = heal_dead_proxy(cfg, ROOT, managed=self._capture)
+                self._apply_proxy_state(pst)
+                self._push()
+                cur_item = next((x for x in items if x["serial"] == resolved), None)
+                online = bool(cur_item and cur_item.get("online"))
+                ver = f" · Android {cur_item['android']}" if (cur_item and cur_item.get("android")) else ""
+                name = f"{cur_item['label']} " if (cur_item and cur_item.get("label")) else ""
+                msg = (
+                    f"已自动连接 {name}({resolved}{ver})"
+                    if online
+                    else "已切回自动识别模式（当前未检测到在线模拟器）"
+                )
+                return {
+                    "ok": True,
+                    "serial": active,
+                    "configured": "auto",
+                    "online": online,
+                    "devices": items,
+                    "status": dict(self._state),
+                    "msg": msg,
+                }
+
+            cfg.adb_serial = target
+            if target not in serials:
+                serials.append(target)
+            cfg.adb_serials = serials
+            cfg.save(CONFIG_PATH)
+            with self._lock:
+                self._state["serial"] = target
+                self._dirty = True
+            pst = heal_dead_proxy(cfg, ROOT, managed=self._capture)
+            self._apply_proxy_state(pst)
+            self._push()
+            adb = Adb(cfg.adb_path, target)
+            items = adb.probe_devices(serials, preferred_package=cfg.app_package)
+            cur_item = next((x for x in items if x["serial"] == target), None)
+            online = bool(cur_item and cur_item.get("online"))
+            ver = f" · Android {cur_item['android']}" if (cur_item and cur_item.get("android")) else ""
+            name = f"{cur_item['label']} " if (cur_item and cur_item.get("label")) else ""
+            msg = (
+                f"已切换至 {name}({target}{ver})"
+                if online
+                else f"已切换端口至 {target}（当前未检测到该模拟器在线）"
+            )
+            return {
+                "ok": True,
+                "serial": target,
+                "configured": target,
+                "online": online,
+                "devices": items,
+                "status": dict(self._state),
+                "msg": msg,
+            }
+        except Exception as e:
+            _err("switch_device", e)
+            return {"ok": False, "msg": repr(e)}
+
+    def get_logs_info(self) -> dict:
+        try:
+            cfg = self._load_cfg_safe()
+            info = get_logs_summary(ROOT, cfg, LOGS_DIR)
+            info["ok"] = True
+            info["auto_clean_logs"] = bool(getattr(cfg.policy, "auto_clean_logs", False))
+            return info
+        except Exception as e:
+            _err("get_logs_info", e)
+            return {"ok": False, "msg": repr(e), "dir": str(LOGS_DIR), "files": 0, "bytes": 0}
+
+    def open_logs_dir(self) -> dict:
+        try:
+            LOGS_DIR.mkdir(parents=True, exist_ok=True)
+            if sys.platform == "win32":
+                os.startfile(str(LOGS_DIR))
+            return {"ok": True, "dir": str(LOGS_DIR), "msg": "已打开 logs 日志文件夹"}
+        except Exception as e:
+            _err("open_logs_dir", e)
+            return {"ok": False, "msg": repr(e)}
+
+    def clean_logs_disk(self) -> dict:
+        try:
+            if self._state.get("running") or (self._thread is not None and self._thread.is_alive()):
+                return {"ok": False, "msg": "任务运行中暂不可清理磁盘日志，请先停止"}
+            cfg = self._load_cfg_safe()
+            cleaned = cleanup_run_artifacts(ROOT, cfg, LOGS_DIR, force=True)
+            total = int(cleaned.get("logs", 0)) + int(cleaned.get("flows", 0)) + int(cleaned.get("shots", 0))
+            info = get_logs_summary(ROOT, cfg, LOGS_DIR)
+            msg = (
+                f"已清理 {total} 个日志文件与快照"
+                if total > 0
+                else "logs 目录暂无可清理的运行日志"
+            )
+            return {"ok": True, "cleaned": cleaned, "total": total, "info": info, "msg": msg}
+        except Exception as e:
+            _err("clean_logs_disk", e)
+            return {"ok": False, "msg": repr(e)}
+
 
 def _run_frozen_self_verify(report_path: Path) -> int:
     """冻结 EXE 实机抓包与自动清理全链路自检入口（无 GUI 弹窗，供发布验收）。"""
@@ -2109,11 +2350,22 @@ def _run_frozen_self_verify(report_path: Path) -> int:
         report["adb_path"] = cfg.adb_path
         report["adb_path_ok"] = bool(cfg.adb_path and Path(cfg.adb_path).is_file())
         report["adb_serial"] = cfg.adb_serial
+        try:
+            from alienbooster.config import resolve_mumu_manager_path
+
+            report["mumu_manager_path"] = resolve_mumu_manager_path(cfg.adb_path)
+            report["discovered_devices"] = Adb(cfg.adb_path, cfg.adb_serial).probe_devices(
+                getattr(cfg, "adb_serials", None)
+            )
+        except Exception as _de:
+            report["discovered_devices_err"] = repr(_de)
 
         log = _MemLog()
         en = cap.enable(cfg, ROOT, log=log, port=8080)
         report["enable_ok"] = bool(en.get("ok"))
         report["enable_msg"] = en.get("msg", "")
+        report["capture_port"] = int(en.get("port") or 8080)
+        report["allow_hosts"] = list(en.get("allow_hosts") or [])
         report["adb_serial_after"] = cfg.adb_serial
 
         ca_pem = get_per_pc_confdir() / "mitmproxy-ca-cert.pem"
@@ -2129,7 +2381,8 @@ def _run_frozen_self_verify(report_path: Path) -> int:
             adb = Adb(cfg.adb_path, cfg.adb_serial)
             adb.shell("am", "force-stop", cfg.app_package, timeout=15)
             time.sleep(0.8)
-            adb.shell("am", "start", "-n", cfg.main_activity, timeout=15)
+            launch_act = getattr(cfg, "launch_activity", "") or cfg.main_activity
+            adb.shell("am", "start", "-n", launch_act, timeout=15)
 
             flows_p = Path(en.get("flows_path") or (LOGS_DIR / "flows.jsonl"))
             deadline = time.time() + 12.0
@@ -2165,12 +2418,24 @@ def _run_frozen_self_verify(report_path: Path) -> int:
         (LOGS_DIR / "events_verify_dummy.jsonl").write_text("{}\n", encoding="utf-8")
         (shots_dir / "stuck_verify_dummy.png").write_bytes(b"png")
 
-        cap.disable(cfg, ROOT, log=_MemLog(), clean_flows=True)
+        # 1) 验证默认策略：关闭代理恢复直连，但按 auto_clean_logs=false 保留日志到 logs/ 目录
+        cap.disable(cfg, ROOT, log=_MemLog())
         cleanup_run_artifacts(ROOT, cfg, LOGS_DIR)
+        report["auto_clean_logs_default"] = bool(getattr(cfg.policy, "auto_clean_logs", False))
+        report["default_logs_preserved"] = bool(
+            (LOGS_DIR / "run_verify_dummy.log").exists()
+            and (LOGS_DIR / "events_verify_dummy.jsonl").exists()
+            and (LOGS_DIR / "flows.jsonl").exists()
+        )
+
+        # 2) 验证手动强制清理：可一键清干净自检测试样本，不给测试目录留垃圾
+        cleanup_run_artifacts(ROOT, cfg, LOGS_DIR, force=True)
 
         post_st = get_proxy_status(cfg, ROOT, managed=cap)
+        used_port = int(report.get("capture_port") or 8080)
         report["post_proxy_mode"] = post_st.get("mode", "")
         report["post_android_proxy"] = post_st.get("android_proxy", "")
+        report["post_port_open"] = is_port_listening(used_port, timeout=0.3)
         report["post_port_8080"] = is_port_listening(8080, timeout=0.3)
         report["post_flows_exists"] = (LOGS_DIR / "flows.jsonl").exists()
         report["post_logs_left"] = [p.name for p in LOGS_DIR.iterdir()] if LOGS_DIR.exists() else []
@@ -2182,9 +2447,10 @@ def _run_frozen_self_verify(report_path: Path) -> int:
             and report["per_pc_ca_exists"]
             and https_hits >= 1
             and tls_fails == 0
+            and (report["default_logs_preserved"] if not report["auto_clean_logs_default"] else True)
             and report["post_proxy_mode"] == "direct"
             and not report["post_android_proxy"]
-            and not report["post_port_8080"]
+            and not report["post_port_open"]
             and not report["post_flows_exists"]
             and report["post_logs_left"] == []
             and report["post_shots_left"] == []
@@ -2196,7 +2462,7 @@ def _run_frozen_self_verify(report_path: Path) -> int:
         try:
             if cfg is not None:
                 cap.disable(cfg, ROOT, clean_flows=True)
-                cleanup_run_artifacts(ROOT, cfg, LOGS_DIR)
+                cleanup_run_artifacts(ROOT, cfg, LOGS_DIR, force=True)
             else:
                 cap.cleanup(clean_flows=True)
         except Exception:

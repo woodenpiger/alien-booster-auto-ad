@@ -53,7 +53,19 @@
         </div>
 
         <div class="topbar-actions">
-          <span class="port-tag num" id="top-serial-tag">127.0.0.1:16384</span>
+          <div class="port-bar liquid-glass-well" id="top-port-bar">
+            <div class="port-switch" id="top-port-switch" role="group" aria-label="模拟器端口切换">
+              <span class="port-chip is-placeholder num">
+                <span class="port-dot"></span><span>识别中…</span>
+              </span>
+            </div>
+            <button type="button" class="port-refresh-btn" id="btn-refresh-devices" title="重新扫描本机模拟器端口" aria-label="重新扫描本机模拟器端口">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
           <button type="button" class="btn btn-glass btn-sm lens-toggle" id="lens-toggle" aria-pressed="false" title="切换亮色玻璃 / 曜石暗镜">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
@@ -310,8 +322,10 @@
                     <button type="button" class="filter-chip" data-filter="ok" aria-selected="false">到账</button>
                     <button type="button" class="filter-chip" data-filter="warn" aria-selected="false">告警</button>
                   </div>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-open" title="在资源管理器中打开 logs 日志文件夹">打开目录</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-clean-disk" title="清理 logs 文件夹内已保存的历史日志与抓包记录">清理文件</button>
                   <button type="button" class="btn btn-glass btn-sm" id="btn-log-copy">复制</button>
-                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-clear">清空</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-log-clear" title="仅清空当前窗口显示的日志">清屏</button>
                 </div>
               </div>
               <div class="log-console liquid-glass-well" id="log-console" role="log" aria-live="off"></div>
@@ -356,7 +370,7 @@
                     <span class="check-name">代理链路守卫</span>
                     <span class="source-pill" id="proxy-mode-badge">未检测</span>
                   </div>
-                  <p class="proxy-detail" id="proxy-detail-text">检测 MuMu 全局代理与本机 8080 端口是否联动正常</p>
+                  <p class="proxy-detail" id="proxy-detail-text">检测 MuMu 全局代理与本机抓包端口是否联动正常</p>
                 </div>
                 <div class="proxy-guard-actions">
                   <button type="button" class="btn btn-glass btn-sm" id="btn-fix-proxy">修复断网 / 清代理</button>
@@ -366,9 +380,9 @@
 
               <form class="cfg-form liquid-glass-card" id="cfg-form">
                 <div class="cfg-row">
-                  <label class="cfg-field">
+                  <label class="cfg-field" title="留空或填 auto 表示自动发现本机模拟器；也可直接输入端口号（如 16512）或完整序列号">
                     <span>ADB 序列号</span>
-                    <input type="text" id="cfg-serial" class="glass-field" placeholder="127.0.0.1:16384" />
+                    <input type="text" id="cfg-serial" class="glass-field" placeholder="auto（自动识别）或端口号" />
                   </label>
                   <div class="cfg-field">
                     <label for="cfg-rounds">轮数上限</label>
@@ -396,6 +410,10 @@
                     <label class="cfg-switch" title="每日超50次防频繁时打开：过滤插屏假等，长冷却自动重启外星仔App">
                       <input type="checkbox" class="glass-toggle" id="cfg-rate-opt" />
                       <span>防频繁优化（长冷却重启App）</span>
+                    </label>
+                    <label class="cfg-switch" title="默认开启：运行与抓包日志保留在 logs 文件夹便于排查，请定期清理；关闭则刷完自动删除">
+                      <input type="checkbox" class="glass-toggle" id="cfg-keep-logs" checked />
+                      <span>保留日志（logs 目录）</span>
                     </label>
                   </div>
                   <button type="submit" class="btn btn-primary btn-sm cfg-save-btn" id="btn-save-cfg">保存设置</button>

@@ -28,7 +28,13 @@ from urllib.parse import urlparse
 
 from .adb import CREATE_NO_WINDOW, Adb, AdbError
 from .balance import BalanceOracle, parse_remain_seconds
-from .mitm_embedded import EmbeddedMitmServer, get_per_pc_confdir
+from .config import is_auto_serial
+from .mitm_embedded import (
+    ALLOW_MITM_HOSTS,
+    EmbeddedMitmServer,
+    get_per_pc_confdir,
+    resolve_allow_hosts,
+)
 
 _LOCAL_PROXY_HOSTS = {"10.0.2.2", "127.0.0.1", "localhost", "0.0.0.0"}
 
@@ -47,6 +53,45 @@ def is_port_listening(port: int, host: str = "127.0.0.1", timeout: float = 0.35)
             return True
     except OSError:
         return False
+
+
+def _can_bind_local_port(port: int, host: str = "127.0.0.1") -> bool:
+    if is_port_listening(port, host=host, timeout=0.15):
+        return False
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            try:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass
+        s.bind((host, int(port)))
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+def pick_free_local_port(preferred: int = 8080, fallback_start: int = 18080, fallback_count: int = 20) -> int:
+    """优先使用首选端口，若被其他软件占用则自动切换空闲高端口，避免误复用第三方代理。"""
+    if _can_bind_local_port(preferred):
+        return int(preferred)
+    for cand in range(int(fallback_start), int(fallback_start) + int(fallback_count)):
+        if _can_bind_local_port(cand):
+            return cand
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
 
 
 def parse_host_port(proxy_str: str) -> tuple[str, int] | None:
@@ -91,8 +136,20 @@ def clear_android_proxy(adb: Adb) -> bool:
         return ok
 
 
-def _mitmdump_script_flows_candidates() -> list[Path]:
-    """检查正在运行的 mitmdump 命令行参数中 -s 脚本对应的 logs/flows.jsonl。"""
+def _parse_mitmdump_port(cmd_line: str) -> int:
+    m = re.search(r"(?:^|\s)(?:-p|--listen-port)(?:\s+|=)(\d{2,5})\b", cmd_line)
+    if m:
+        try:
+            p = int(m.group(1))
+            if 1 <= p <= 65535:
+                return p
+        except ValueError:
+            pass
+    return 8080
+
+
+def _mitmdump_script_flows_candidates(port: int | None = None) -> list[Path]:
+    """检查正在运行的 mitmdump 命令行参数中 -s 脚本对应的 logs/flows.jsonl（可按监听端口精确过滤）。"""
     out: list[Path] = []
     try:
         ps_cmd = (
@@ -115,12 +172,18 @@ def _mitmdump_script_flows_candidates() -> list[Path]:
                 continue
             m = re.search(r"-s\s+([\"']?)([^\"'\r\n]+?mitm_dump\.py)\1", line, re.IGNORECASE)
             if m:
+                if port is not None and _parse_mitmdump_port(line) != int(port):
+                    continue
                 script_path = Path(m.group(2).strip())
                 cand = script_path.resolve().parent.parent / "logs" / "flows.jsonl"
                 out.append(cand)
     except Exception:
         pass
     return out
+
+
+def _has_mitmdump_on_port(port: int) -> bool:
+    return bool(_mitmdump_script_flows_candidates(port=int(port)))
 
 
 def discover_active_flows_path(root: Path, cfg_mitm_flows: str = "") -> Path | None:
@@ -178,10 +241,20 @@ def get_proxy_status(cfg, root: Path, managed_proc=None, managed=None) -> dict[s
     )
 
     try:
+        if is_auto_serial(adb.serial):
+            discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+            if discovered:
+                cfg.adb_serial = discovered
+        if is_auto_serial(adb.serial):
+            raise AdbError("未发现已启动的模拟器")
         proxy = get_android_proxy(adb)
     except Exception:
         try:
-            adb.ensure_server()
+            discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+            if discovered and discovered != cfg.adb_serial:
+                cfg.adb_serial = discovered
+            if is_auto_serial(adb.serial):
+                raise AdbError("未发现已启动的模拟器")
             proxy = get_android_proxy(adb)
         except Exception as e:
             return {
@@ -226,17 +299,32 @@ def get_proxy_status(cfg, root: Path, managed_proc=None, managed=None) -> dict[s
     host, port = hp
     if host in _LOCAL_PROXY_HOSTS:
         alive = is_port_listening(port)
-        if alive:
+        occupied = alive or (not _can_bind_local_port(port))
+        if occupied:
+            managed_port = getattr(managed, "port", None) if managed is not None else None
+            owned_by_managed = alive and managed_alive and (managed_port is None or int(managed_port) == int(port))
+            if owned_by_managed or (alive and _has_mitmdump_on_port(port)):
+                return {
+                    "ok": True,
+                    "mode": "capture_ok",
+                    "android_proxy": proxy,
+                    "port": port,
+                    "port_alive": True,
+                    "flows_path": str(flows) if flows else "",
+                    "managed_by_us": owned_by_managed,
+                    "label": f"抓包在线 :{port}",
+                    "detail": f"代理 {proxy} 与本地监听端口 {port} 均正常",
+                }
             return {
-                "ok": True,
-                "mode": "capture_ok",
+                "ok": False,
+                "mode": "foreign_proxy",
                 "android_proxy": proxy,
                 "port": port,
-                "port_alive": True,
-                "flows_path": str(flows) if flows else "",
-                "managed_by_us": managed_alive,
-                "label": f"抓包在线 :{port}",
-                "detail": f"代理 {proxy} 与本地监听端口 {port} 均正常",
+                "port_alive": alive,
+                "flows_path": "",
+                "managed_by_us": False,
+                "label": f"端口被占用 :{port}",
+                "detail": f"Android 指向 {proxy}，但本地 :{port} 已被外部程序占用（启动时将自动切换空闲端口）",
             }
         return {
             "ok": False,
@@ -373,11 +461,18 @@ class ManagedCapture:
     def __init__(self) -> None:
         self._embedded: EmbeddedMitmServer | None = None
         self._proc: subprocess.Popen | None = None
+        self._port: int = 8080
         self._owns_proxy: bool = False
         self._atexit_registered: bool = False
         self._last_adb_path: str = ""
         self._last_adb_serial: str = ""
         self._last_flows_path: Path | None = None
+        self._auto_clean_flows: bool = False
+        self._last_ca_freshly_mounted: bool = False
+
+    @property
+    def port(self) -> int:
+        return self._port
 
     def is_running(self) -> bool:
         if self._embedded is not None and self._embedded.is_alive():
@@ -430,7 +525,18 @@ class ManagedCapture:
             except Exception:
                 expected_norm = ""
 
-        for cacert_dir in ("/system/etc/security/cacerts", "/apex/com.android.conscrypt/cacerts"):
+        # Android 14/15 Conscrypt 优先读取 /apex/com.android.conscrypt/cacerts；
+        # 直接用 ls -d 检测（避免 adb shell sh -c 多参数剥离引号导致 Android 15 返回空串误判）。
+        apex_dir = "/apex/com.android.conscrypt/cacerts"
+        has_apex = False
+        try:
+            apex_chk = adb.shell("ls", "-d", apex_dir, timeout=5)
+            has_apex = apex_dir in apex_chk and "No such file" not in apex_chk
+        except Exception:
+            has_apex = False
+
+        target_dirs = (apex_dir,) if has_apex else ("/system/etc/security/cacerts",)
+        for cacert_dir in target_dirs:
             remote_path = f"{cacert_dir}/{cert_name}"
             try:
                 chk = adb.shell("ls", remote_path, timeout=5)
@@ -454,6 +560,7 @@ class ManagedCapture:
         log=None,
     ) -> bool:
         """确保新模拟器系统证书目录已挂载本机专属 mitmproxy CA；若未开 Root 返回 False。"""
+        self._last_ca_freshly_mounted = False
         pem_path = ca_pem if (ca_pem is not None and ca_pem.exists()) else (tools_dir / "mitm-ca" / "mitmproxy-ca-cert.pem")
         cert_name = compute_ca_hash_name(pem_path)
         if self._is_ca_present(adb, cert_name, pem_path):
@@ -514,7 +621,7 @@ class ManagedCapture:
 
         try:
             if use_su:
-                adb.shell("su", "-c", f"sh /data/local/tmp/certmount.sh {cert_name}", timeout=12)
+                adb.shell(f"su -c 'sh /data/local/tmp/certmount.sh {cert_name}'", timeout=12)
             else:
                 adb.shell("sh", "/data/local/tmp/certmount.sh", cert_name, timeout=12)
         except Exception as e:
@@ -523,13 +630,17 @@ class ManagedCapture:
             return False
 
         mounted = self._is_ca_present(adb, cert_name, pem_path)
-        if mounted and log is not None:
-            log.info(f"✓ 已自动向当前模拟器安装并挂载本机独立抓包证书（{cert_name}）")
+        if mounted:
+            self._last_ca_freshly_mounted = True
+            if log is not None:
+                log.info(f"✓ 已自动向当前模拟器安装并挂载本机独立抓包证书（{cert_name}）")
         return mounted
 
     def _start_proxy_backend(self, flows_out: Path, tools_dir: Path, port: int) -> tuple[bool, str, str]:
         """优先启动内置 mitmproxy 服务；无法导入时退回外置 mitmdump.exe。"""
         src_ca = tools_dir / "mitm-ca"
+        effective_allow = resolve_allow_hosts(ALLOW_MITM_HOSTS)
+        mode_tag = "白名单透传" if effective_allow else "全量解密"
         # 1) 优先内置 DumpMaster（首次在无 tools/mitm-ca 时于 %LOCALAPPDATA% 自动生成随机 CA）
         try:
             srv = EmbeddedMitmServer(
@@ -537,10 +648,12 @@ class ManagedCapture:
                 confdir=src_ca if src_ca.exists() else None,
                 port=port,
                 listen_host="127.0.0.1",
+                allow_hosts=effective_allow,
             )
             if srv.start(timeout=6.0) and is_port_listening(port, timeout=0.6):
                 self._embedded = srv
-                return True, "内置引擎", ""
+                actual_tag = "白名单透传" if srv.allow_hosts else "全量解密"
+                return True, f"内置引擎·{actual_tag}", ""
             err_msg = srv.error or f"内置抓包服务未能在 {port} 端口就绪"
             srv.stop()
         except ImportError:
@@ -559,6 +672,8 @@ class ManagedCapture:
         cmd = [mitmdump, "--listen-host", "127.0.0.1", "-p", str(port)]
         confdir = get_per_pc_confdir(src_ca if src_ca.exists() else None)
         cmd.extend(["--set", f"confdir={confdir}"])
+        for pat in effective_allow:
+            cmd.extend(["--allow-hosts", pat])
         cmd.extend(["-s", str(addon)])
 
         env = {**os.environ, "ALIEN_FLOWS_OUT": str(flows_out)}
@@ -572,7 +687,7 @@ class ManagedCapture:
         deadline = time.time() + 6.0
         while time.time() < deadline:
             if is_port_listening(port):
-                return True, "外部 mitmdump", ""
+                return True, f"外部 mitmdump·{mode_tag}", ""
             if self._proc.poll() is not None:
                 self._proc = None
                 return False, "", "mitmdump 启动失败并提前退出"
@@ -582,20 +697,54 @@ class ManagedCapture:
 
     def enable(self, cfg, root: Path, log=None, port: int = 8080) -> dict[str, Any]:
         adb = Adb(cfg.adb_path, cfg.adb_serial)
-        discovered = adb.ensure_server()
+        discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
         if discovered and discovered != cfg.adb_serial:
             cfg.adb_serial = discovered
         self._last_adb_path = cfg.adb_path
         self._last_adb_serial = adb.serial
 
+        if is_auto_serial(adb.serial) or adb.serial not in adb.list_online_devices():
+            return {
+                "ok": False,
+                "msg": f"未检测到在线模拟器（{adb.serial or '自动识别'}），请先启动 MuMu 模拟器",
+            }
+
         tools_dir = self._resolve_tools_dir(root)
         flows_out = root / "logs" / "flows.jsonl"
         flows_out.parent.mkdir(parents=True, exist_ok=True)
         self._last_flows_path = flows_out
+        self._auto_clean_flows = (
+            bool(getattr(getattr(cfg, "policy", None), "auto_clean_logs", False))
+            and os.environ.get("ALIEN_KEEP_LOGS") != "1"
+        )
 
-        port_listening = is_port_listening(port)
+        actual_port = int(port)
+        need_start = True
+        default_tag = "白名单透传" if resolve_allow_hosts(ALLOW_MITM_HOSTS) else "全量解密"
+        backend_label = f"内置引擎·{default_tag}"
+        if self.is_running() and is_port_listening(self._port):
+            actual_port = self._port
+            need_start = False
+            reuse_allow = (
+                list(self._embedded.allow_hosts)
+                if self._embedded is not None
+                else resolve_allow_hosts(ALLOW_MITM_HOSTS)
+            )
+            reuse_tag = "白名单透传" if reuse_allow else "全量解密"
+            backend_label = f"复用内置引擎·{reuse_tag}"
+        elif not _can_bind_local_port(actual_port):
+            if is_port_listening(actual_port) and _has_mitmdump_on_port(actual_port):
+                need_start = False
+                backend_label = "复用外部 mitmdump"
+            else:
+                actual_port = pick_free_local_port(preferred=18080)
+                if log is not None:
+                    log.info(
+                        f"⚠ 本机 {port} 端口已被其他程序占用，自动切换至空闲抓包端口 :{actual_port}"
+                    )
+
         # 每次新建抓包会话前清理超大旧流文件，避免历史脏流拖慢读取与占满磁盘
-        if not port_listening and flows_out.exists():
+        if need_start and flows_out.exists():
             try:
                 if flows_out.stat().st_size > 262_144:
                     flows_out.write_text("", encoding="utf-8")
@@ -607,12 +756,12 @@ class ManagedCapture:
             except Exception:
                 pass
 
-        backend_label = "复用端口"
-        if not port_listening:
-            ok_srv, backend_label, err_msg = self._start_proxy_backend(flows_out, tools_dir, port)
+        if need_start:
+            ok_srv, backend_label, err_msg = self._start_proxy_backend(flows_out, tools_dir, actual_port)
             if not ok_srv:
                 return {"ok": False, "msg": err_msg}
             self._ensure_atexit()
+        self._port = actual_port
 
         ca_pem: Path | None = None
         if self._embedded is not None:
@@ -633,7 +782,7 @@ class ManagedCapture:
             }
 
         try:
-            adb.shell("settings", "put", "global", "http_proxy", f"10.0.2.2:{port}", timeout=5)
+            adb.shell("settings", "put", "global", "http_proxy", f"10.0.2.2:{actual_port}", timeout=5)
             self._owns_proxy = True
             self._ensure_atexit()
         except Exception as e:
@@ -641,13 +790,22 @@ class ManagedCapture:
             return {"ok": False, "msg": f"设置 Android 代理失败: {e}"}
 
         if log is not None:
-            log.info(f"✓ 后台抓包链路已开启（{backend_label} 10.0.2.2:{port} → {flows_out.name}）")
+            log.info(f"✓ 后台抓包链路已开启（{backend_label} 10.0.2.2:{actual_port} → {flows_out.name}）")
+        active_allow = (
+            list(self._embedded.allow_hosts)
+            if self._embedded is not None
+            else resolve_allow_hosts(ALLOW_MITM_HOSTS)
+        )
+        mode_tag = "白名单透传" if active_allow else "全量解密"
         st = get_proxy_status(cfg, root, managed_proc=self._proc, managed=self)
         return {
             "ok": True,
             "status": st,
+            "port": actual_port,
+            "allow_hosts": active_allow,
             "flows_path": str(flows_out),
-            "msg": f"抓包链路已就绪（:{port}）",
+            "ca_freshly_mounted": bool(self._last_ca_freshly_mounted),
+            "msg": f"抓包链路已就绪（:{actual_port} · {mode_tag}）",
         }
 
     def _stop_proc(self) -> None:
@@ -672,20 +830,36 @@ class ManagedCapture:
             except Exception:
                 pass
 
-    def disable(self, cfg, root: Path, log=None, clean_flows: bool = True) -> dict[str, Any]:
+    def disable(self, cfg, root: Path, log=None, clean_flows: bool | None = None) -> dict[str, Any]:
         self._last_adb_path = cfg.adb_path
-        self._last_adb_serial = cfg.adb_serial
-        adb = Adb(cfg.adb_path, cfg.adb_serial)
+        target_serial = (
+            self._last_adb_serial
+            if is_auto_serial(cfg.adb_serial) and not is_auto_serial(self._last_adb_serial)
+            else cfg.adb_serial
+        )
+        adb = Adb(cfg.adb_path, target_serial)
         had_proxy = False
         try:
-            adb.ensure_server()
-            had_proxy = bool(get_android_proxy(adb))
-            clear_android_proxy(adb)
+            discovered = adb.ensure_server(getattr(cfg, "adb_serials", None))
+            if discovered:
+                self._last_adb_serial = discovered
+                if not is_auto_serial(discovered):
+                    cfg.adb_serial = discovered
+            if not is_auto_serial(adb.serial):
+                had_proxy = bool(get_android_proxy(adb))
+                clear_android_proxy(adb)
         except Exception:
             pass
         self._stop_proc()
         self._owns_proxy = False
-        if clean_flows:
+        if clean_flows is None:
+            should_clean = (
+                bool(getattr(getattr(cfg, "policy", None), "auto_clean_logs", False))
+                and os.environ.get("ALIEN_KEEP_LOGS") != "1"
+            )
+        else:
+            should_clean = bool(clean_flows)
+        if should_clean:
             self._clean_flows_file(cfg, root)
         if log is not None and had_proxy:
             log.info("✓ 已清理 Android 全局代理，恢复直连网络")
@@ -708,8 +882,8 @@ class ManagedCapture:
             except OSError:
                 pass
 
-    def cleanup(self, clean_flows: bool = True) -> None:
-        """退出时自动回收由本程序托管的代理、内置/外置抓包服务与抓包日志。"""
+    def cleanup(self, clean_flows: bool | None = None) -> None:
+        """退出时自动回收由本程序托管的代理与抓包服务；是否删除抓包日志由 auto_clean_logs 控制。"""
         if self._owns_proxy and self._last_adb_path and self._last_adb_serial:
             try:
                 clear_android_proxy(Adb(self._last_adb_path, self._last_adb_serial))
@@ -717,5 +891,6 @@ class ManagedCapture:
                 pass
             self._owns_proxy = False
         self._stop_proc()
-        if clean_flows:
+        should_clean = self._auto_clean_flows if clean_flows is None else bool(clean_flows)
+        if should_clean:
             self._clean_flows_file()

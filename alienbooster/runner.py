@@ -95,8 +95,12 @@ class Runner:
         self._rate_limit_active: bool = False
         self._rate_limit_until: float = 0.0
         self._last_cooldown_restart_ts: float = 0.0
+        self._cold_start_ts: float = 0.0
+        self._cold_start_seq: int = 0
         self._prev_loading_stuck: bool = False
+        self._recent_loading_stucks: list[float] = []
         self._last_round_verified: bool = False
+        self._last_main_page: ui.MainPage | None = None
 
     def _rate_limit_enabled(self) -> bool:
         return bool(getattr(self.cfg.policy, "rate_limit_opt", False))
@@ -231,14 +235,15 @@ class Runner:
         return False
 
     def start(self) -> bool:
-        discovered = self.adb.ensure_server()
+        discovered = self.adb.ensure_server(getattr(self.cfg, "adb_serials", None))
         if discovered and discovered != self.cfg.adb_serial:
             self.cfg.adb_serial = discovered
             self.adb.serial = discovered
         pst = heal_dead_proxy(self.cfg, app_root(), self.log, managed=self._capture)
-        # 默认启用后台抓包通道（mitmdump -> logs/flows.jsonl -> reward_video/reward 200 到账即退）
+        ca_freshly_mounted = False
+        # 默认启用后台抓包通道（若为直连或 8080 被外部程序占用，均由托管抓包接管并自动选空闲端口）
         if (
-            pst.get("mode") == "direct"
+            pst.get("mode") in ("direct", "foreign_proxy")
             and self.cfg.mitm_flows
             and not os.environ.get("ALIEN_NO_CAPTURE")
         ):
@@ -247,6 +252,7 @@ class Runner:
             cap_res = self._capture.enable(self.cfg, app_root(), log=self.log)
             if cap_res.get("ok"):
                 self._auto_captured = True
+                ca_freshly_mounted = bool(cap_res.get("ca_freshly_mounted"))
                 fp = cap_res.get("flows_path")
                 if fp:
                     flows_p = Path(fp)
@@ -262,6 +268,16 @@ class Runner:
             return False
         if not self.logcat.start():
             self.log.info("⚠ logcat 启动失败，将使用主页真值与余额/抓包轮询")
+
+        # 首次向模拟器挂载系统 CA 后，此前已在运行的外星仔进程仍沿用旧 TrustManager，
+        # 必须冷重启一次让其从已挂证书的 zygote 重新拉起，避免首轮后连续 TLS 失败与校验=0。
+        if ca_freshly_mounted:
+            try:
+                pid_out = self.adb.shell("pidof", self.cfg.app_package, timeout=5)
+            except Exception:
+                pid_out = ""
+            if (pid_out or "").strip():
+                self._restart_app("首次挂载系统抓包证书，重启外星仔使证书立即生效")
 
         flows_path = discover_active_flows_path(app_root(), self.cfg.mitm_flows)
         if flows_path is not None and (
@@ -309,7 +325,10 @@ class Runner:
     def shutdown(self) -> None:
         self.oracle.close()
         self.logcat.stop()
-        clean_flows = bool(getattr(self.cfg.policy, "auto_clean_logs", True))
+        clean_flows = (
+            bool(getattr(self.cfg.policy, "auto_clean_logs", False))
+            and os.environ.get("ALIEN_KEEP_LOGS") != "1"
+        )
         if self._auto_captured and self._capture is not None:
             try:
                 self._capture.disable(self.cfg, app_root(), log=self.log, clean_flows=clean_flows)
@@ -332,33 +351,113 @@ class Runner:
     def ensure_main(self, timeout: float | None = None) -> bool:
         timeout = timeout or self.cfg.timeouts.recover
         t0 = time.time()
+        other_hits = 0
         while time.time() - t0 < timeout:
             if self.stop is not None and self.stop.is_set():
                 return False
             st = self.dev.screen_state(use_cache=False)
             if st == MAIN:
                 return True
-            if st in (LANDING, DOWNLOAD, OTHER):
+            if st == OTHER:
+                other_hits += 1
+                if other_hits == 1:
+                    self.dev.key("back")
+                    if not self._sleep(0.6):
+                        return False
+                else:
+                    self.session._escape_external_app(to_main=True)
+                    if self.dev.screen_state(use_cache=False) == MAIN:
+                        return True
+                    if not self._sleep(0.5):
+                        return False
+            elif st in (LANDING, DOWNLOAD):
+                other_hits = 0
                 self.dev.key("back")
                 if not self._sleep(0.8):
                     return False
             elif st == AD:
+                other_hits = 0
                 self.session.close(time.time() + 20)
                 if not self._sleep(0.5):
                     return False
         self.log.info("  常规恢复无效 → 重启 App")
         try:
             self.adb.shell("am", "force-stop", self.cfg.app_package, timeout=20)
-            if not self._sleep(1.5):
+            if not self._sleep(1.0):
                 return False
-            self.adb.shell("am", "start", "-n", self.cfg.main_activity, timeout=20)
+            self._launch_app_cold()
             self._last_ad_req_ts = 0.0
             self._rate_limit_until = 0.0
-            if not self._sleep(5.0):
-                return False
+            self._last_round_verified = False
+            deadline = time.time() + 12.0
+            while time.time() < deadline:
+                if self.stop is not None and self.stop.is_set():
+                    return False
+                if self.dev.screen_state(use_cache=False) == MAIN:
+                    return True
+                if not self._sleep(0.4):
+                    return False
         except Exception as e:
             self.log.info(f"  重启异常: {e!r}")
         return self.dev.screen_state(use_cache=False) == MAIN
+
+    def _launch_app_cold(self) -> None:
+        """经由正常 SplashActivity 入口冷启动 App（确保执行 ETApp.sensitiveInit/OAID/日志树初始化）。"""
+        self._cold_start_seq = self.logcat.seq if self.logcat is not None else 0
+        self._cold_start_ts = time.time()
+        launch_act = getattr(self.cfg, "launch_activity", "") or self.cfg.main_activity
+        try:
+            self.adb.shell("am", "start", "-n", launch_act, timeout=20)
+        except Exception:
+            if launch_act != self.cfg.main_activity:
+                self.adb.shell("am", "start", "-n", self.cfg.main_activity, timeout=20)
+            else:
+                raise
+
+    def _wait_cold_sdk_ready(self, max_total: float = 8.5, min_total: float = 6.0) -> bool:
+        """冷重启后等待外星仔广告 SDK（MainActivity$initData$3 + GroMore 底层 ADN）初始化就绪。
+
+        热启动与常规第 2~21 轮（_cold_start_ts == 0）直接跳过，零额外开销；
+        仅在刚经过 _restart_app / ensure_main 冷重启后的首轮触发，避免抢点撞上 30s 瀑布流总超时。
+        """
+        if self._cold_start_ts <= 0.0:
+            return True
+        start_ts = self._cold_start_ts
+        start_seq = self._cold_start_seq
+        try:
+            elapsed = time.time() - start_ts
+            if elapsed >= max_total:
+                return True
+            self.log.info("  ⏳ 等待冷启动广告 SDK 初始化就绪…")
+            sdk_seen_at: float = 0.0
+            while True:
+                if self.stop is not None and self.stop.is_set():
+                    return False
+                now = time.time()
+                elapsed = now - start_ts
+                if elapsed >= max_total:
+                    self.log.info(f"  · 冷启动广告 SDK 已就绪（冷启 +{elapsed:.1f}s）")
+                    return True
+                if sdk_seen_at <= 0.0 and self.logcat is not None:
+                    try:
+                        for ln in self.logcat.lines_since(start_seq):
+                            raw = getattr(ln, "raw", "")
+                            if (
+                                "KSAdSDK start call" in raw
+                                or "初始化激励视频完成" in raw
+                                or "TTAdSdk.start success" in raw
+                            ):
+                                sdk_seen_at = now
+                                break
+                    except Exception:
+                        pass
+                if sdk_seen_at > 0.0 and (now - sdk_seen_at) >= 1.8 and elapsed >= min_total:
+                    self.log.info(f"  · 冷启动广告 SDK 已就绪（冷启 +{elapsed:.1f}s）")
+                    return True
+                if not self._sleep(0.25):
+                    return False
+        finally:
+            self._cold_start_ts = 0.0
 
     def _restart_app(self, reason: str) -> bool:
         """重启外星仔加速器以刷新广告池并清零内部加载锁与冷却计时。"""
@@ -370,14 +469,16 @@ class Runner:
         if not self._sleep(0.45):
             return False
         try:
-            self.adb.shell("am", "start", "-n", self.cfg.main_activity, timeout=20)
+            self._launch_app_cold()
         except Exception as e:
             self.log.info(f"  重启异常: {e!r}")
             return False
         self._last_ad_req_ts = 0.0
         self._rate_limit_until = 0.0
         self._prev_loading_stuck = False
-        deadline = time.time() + 14.0
+        self._last_round_verified = False
+        self._last_main_page = None
+        deadline = time.time() + 16.0
         while time.time() < deadline:
             if self.stop is not None and self.stop.is_set():
                 return False
@@ -463,6 +564,16 @@ class Runner:
         rr = RoundResult(index=idx)
         t0 = time.time()
 
+        # 若上一轮主页终验已确认今日三阶段全部刷完，直接结束，不再白等防频繁冷却
+        prev_page = self._last_main_page
+        if prev_page is not None and prev_page.finished and prev_page.target is None and not prev_page.loading:
+            rr.reason = "finished"
+            rr.stop = True
+            rr.stages = [s.to_dict() for s in prev_page.stages]
+            rr.total_done = prev_page.total_done
+            rr.remain = prev_page.remain_sec
+            return rr
+
         # 进入前防频繁冷却（仅当开启「防频繁优化」且已探测到频控周期时生效）
         now = time.time()
         wait_rem = 0.0
@@ -494,39 +605,55 @@ class Runner:
                     return rr
             self._rate_limit_until = 0.0
 
-        if not self.ensure_main():
-            if self.stop is not None and self.stop.is_set():
-                rr.reason = "stopped"
-                rr.stop = True
-                return rr
-            rr.reason = "cannot_reach_main"
-            rr.duration = time.time() - t0
-            self.log.info(f"✗ 第{idx}轮未到账（无法进入主页）")
-            self._emit_round(rr)
-            return rr
-
-        page = ui.parse_main_page(self.dev.dump(), self.cfg)
-        if page is None:
-            rr.reason = "main_parse_fail"
-            rr.duration = time.time() - t0
-            self.log.info(f"✗ 第{idx}轮未到账（主页控件树解析失败）")
-            self._emit_round(rr)
-            return rr
-
-        self._emit_page(page)
-        if page.finished and page.target is None and not page.loading:
-            rr.reason = "finished"
-            rr.stop = True
-            rr.stages = [s.to_dict() for s in page.stages]
-            rr.total_done = page.total_done
-            rr.remain = page.remain_sec
-            return rr
-
         already_opened = False
+        page: ui.MainPage | None = None
+        if (
+            self._prev_loading_stuck
+            and self._last_main_page is not None
+            and self.dev.screen_state(use_cache=False) == AD
+            and self.session._ad_kind(self.dev.activity_full()) == "rewarded"
+        ):
+            # 上一轮 loading_stuck 退避期间延迟激励广告恰好弹出：直接接管观看，避免被 ensure_main 误关
+            already_opened = True
+            self._prev_loading_stuck = False
+            page = self._last_main_page
+            self.log.info("  检测到延迟弹出的激励广告，直接接管观看")
+
+        if not already_opened:
+            if not self.ensure_main():
+                if self.stop is not None and self.stop.is_set():
+                    rr.reason = "stopped"
+                    rr.stop = True
+                    return rr
+                rr.reason = "cannot_reach_main"
+                rr.duration = time.time() - t0
+                self.log.info(f"✗ 第{idx}轮未到账（无法进入主页）")
+                self._emit_round(rr)
+                return rr
+
+            page = ui.parse_main_page(self.dev.dump(), self.cfg)
+            if page is None:
+                rr.reason = "main_parse_fail"
+                rr.duration = time.time() - t0
+                self.log.info(f"✗ 第{idx}轮未到账（主页控件树解析失败）")
+                self._emit_round(rr)
+                return rr
+
+            self._last_main_page = page
+            self._emit_page(page)
+            if page.finished and page.target is None and not page.loading:
+                rr.reason = "finished"
+                rr.stop = True
+                rr.stages = [s.to_dict() for s in page.stages]
+                rr.total_done = page.total_done
+                rr.remain = page.remain_sec
+                return rr
+
         force_target: tuple[int, int, str] | None = None
+        waited_loading = False
 
         # 广告加载中：耐心等，同时识别自动切入广告或假死 loading
-        if page.loading:
+        if not already_opened and page.loading:
             if self._prev_loading_stuck and page.submit_node is not None:
                 self._prev_loading_stuck = False
                 self.log.info("  上次「广告加载中」疑似假死，直接点击按钮重新触发加载")
@@ -536,9 +663,10 @@ class Runner:
                     page.submit_node.label or "广告加载中",
                 )
             else:
+                waited_loading = True
                 self.log.info("  广告加载中，等待…")
                 t_load = time.time()
-                loading_cap = min(25, self.cfg.timeouts.loading)
+                loading_cap = min(32, self.cfg.timeouts.loading)
                 while time.time() - t_load < loading_cap:
                     if self.stop is not None and self.stop.is_set():
                         rr.reason = "stopped"
@@ -558,13 +686,14 @@ class Runner:
                 self._emit_page(page)
                 if not already_opened and page.loading:
                     if page.submit_node is not None:
-                        self.log.info("  「广告加载中」超过 25s，尝试点击按钮触发恢复")
+                        self.log.info(f"  「广告加载中」超过 {loading_cap}s，尝试点击按钮触发恢复")
                         force_target = (
                             page.submit_node.cx,
                             page.submit_node.cy,
                             page.submit_node.label or "广告加载中",
                         )
                     else:
+                        self._last_round_verified = False
                         rr.reason = "loading_timeout"
                         rr.duration = time.time() - t0
                         return rr
@@ -575,6 +704,7 @@ class Runner:
                         rr.stop = True
                         return rr
                     if page.target is None:
+                        self._last_round_verified = False
                         rr.reason = "no_fill"
                         rr.duration = time.time() - t0
                         return rr
@@ -639,17 +769,30 @@ class Runner:
             f"◇ 第{idx}轮 | 进度 {before_page.stage_summary()} | 主页时长 {ui.format_hms(ui_baseline)}"
         )
 
+        if not already_opened and self._cold_start_ts > 0.0:
+            if not self._wait_cold_sdk_ready():
+                rr.reason = "stopped"
+                rr.stop = True
+                return rr
+
+        round_flow_mark = (
+            self.flows.mark() if (self.flows is not None and self.flows.available) else -1
+        )
         if already_opened:
             self._last_ad_req_ts = time.time()
             ad = self.session.run(baseline, already_opened=True)
         else:
             target = force_target or before_page.target
             if target is None:
+                self._last_round_verified = False
                 rr.reason = "no_target"
                 rr.duration = time.time() - t0
                 return rr
             if before_page.is_retry:
-                self.log.info("  检测到「广告加载失败，点击重试」，自动点击重试")
+                if self._last_round_verified and not waited_loading:
+                    self.log.debug("早退回主页按钮复位态，直接点击进入下一轮")
+                else:
+                    self.log.info("  检测到「广告加载失败，点击重试」，自动点击重试")
             x, y, label = target
             pre_tap_seq = self.logcat.seq
             req_ts = time.time()
@@ -664,6 +807,10 @@ class Runner:
 
         rr.reward_latency = ad.t_reward - ad.t_open if ad.opened else 0.0
         rr.duration = time.time() - t0
+        fs_ts = getattr(self.session, "last_force_stopped_at", 0.0)
+        if isinstance(fs_ts, (int, float)) and fs_ts > t0:
+            self._cold_start_ts = float(fs_ts)
+            self._cold_start_seq = self.logcat.seq if self.logcat is not None else 0
 
         if ad.reason == "stopped":
             rr.ok = False
@@ -693,9 +840,11 @@ class Runner:
         if (
             ad.reason in (
                 "ad_load_failed",
+                "ad_blank_stuck",
                 "tap_no_response",
                 "loading_stuck",
                 "ad_not_open",
+                "external_jump",
                 "non_rewarded_ad",
             )
             and not ad.rewarded
@@ -703,15 +852,31 @@ class Runner:
             rr.ok = False
             rr.reason = ad.reason
             self._prev_loading_stuck = ad.reason == "loading_stuck"
+            self._last_round_verified = False
+            if (
+                ad.reason in ("loading_stuck", "ad_load_failed", "ad_blank_stuck", "ad_not_open")
+                and round_flow_mark >= 0
+                and self.flows is not None
+            ):
+                tfails = self.flows.scan_tls_fails(round_flow_mark)
+                if tfails:
+                    bad_hosts = sorted({str(r.get("host") or "").strip() for r in tfails if r.get("host")})
+                    if bad_hosts:
+                        self.log.info(
+                            f"  ⚠ 检测到白名单域名 TLS 握手失败（{', '.join(bad_hosts[:4])}），"
+                            "请确认模拟器已开启 Root 且重启模拟器后再试"
+                        )
             if self.ensure_main(timeout=8):
                 latest = ui.parse_main_page(self.dev.dump(retry=0), self.cfg)
                 if latest is not None:
+                    self._last_main_page = latest
                     self._emit_page(latest)
             rr.duration = time.time() - t0
             return rr
 
         # 无论广告内部触发何种信号，最终必须回到主页并对比UI时长与三阶段进度真实增长
         if not self.ensure_main():
+            self._last_round_verified = False
             rr.ok = False
             rr.gained = 0
             rr.reason = "post_recover_fail"
@@ -720,13 +885,15 @@ class Runner:
             self._emit_round(rr)
             return rr
 
+        expect_reward = bool(ad.rewarded or ad.reason == "ad_endcard_ready")
         after, grew, dur_delta, stage_delta, basis = self._wait_main_ui_growth(
             before_page,
-            timeout=7.5 if ad.rewarded else 4.5,
-            ad_rewarded=bool(ad.rewarded),
+            timeout=7.5 if expect_reward else 4.5,
+            ad_rewarded=expect_reward,
         )
         rr.duration = time.time() - t0
         if after is not None:
+            self._last_main_page = after
             self._emit_page(after)
             rr.stages = [s.to_dict() for s in after.stages]
             rr.progress = after.progress
@@ -807,7 +974,10 @@ class Runner:
         max_restart_cycles = 4
         restart_cycles = 0
         stop_reason = "completed"
-        self.log.info(f"=== 开始 | 目标 {rounds} 轮 | 设备 {self.cfg.adb_serial} ===")
+        self.log.info(
+            f"=== 开始 | 目标 {rounds} 轮 | 设备 {self.cfg.adb_serial} "
+            f"| 防频繁 {'开' if self._rate_limit_enabled() else '关'} ==="
+        )
         attempt = 0
         load_fails = 0
         max_attempts = max(rounds * 8, rounds + 40)
@@ -874,11 +1044,26 @@ class Runner:
                 "no_fill",
                 "no_target",
                 "ad_not_open",
+                "external_jump",
                 "ad_load_failed",
+                "ad_blank_stuck",
                 "tap_no_response",
             ):
                 load_fails += 1
-                if load_fails >= load_fail_limit:
+                is_loading_stuck = rr.reason in ("loading_stuck", "loading_timeout")
+                recent_stuck_restart = False
+                if is_loading_stuck:
+                    now_st = time.time()
+                    self._recent_loading_stucks = [
+                        ts for ts in self._recent_loading_stucks if now_st - ts <= 300.0
+                    ]
+                    self._recent_loading_stucks.append(now_st)
+                    # 仅在 5 分钟内累计满 4 次 32s 超时或连续达到 load_fail_limit(默认3次) 时重启，
+                    # 避免短时间频繁 force-stop 制造「请求未曝光」加重风控。
+                    if len(self._recent_loading_stucks) >= 4:
+                        recent_stuck_restart = True
+
+                if load_fails >= load_fail_limit or recent_stuck_restart:
                     restart_cycles += 1
                     if restart_cycles > max_restart_cycles:
                         stop_reason = "load_fail_exhausted"
@@ -886,20 +1071,30 @@ class Runner:
                             f"■ 经 {max_restart_cycles} 次自动重启仍连续广告加载失败，停止（避免空转）"
                         )
                         break
-                    if not self._restart_app(f"连续 {load_fails} 次广告加载失败({rr.reason})"):
+                    restart_reason = (
+                        f"5分钟内第 {len(self._recent_loading_stucks)} 次卡在「广告加载中」({rr.reason})"
+                        if recent_stuck_restart
+                        else f"连续 {load_fails} 次广告加载失败({rr.reason})"
+                    )
+                    if not self._restart_app(restart_reason):
                         if self.stop is not None and self.stop.is_set():
                             stop_reason = "stopped"
                             self.log.info("■ 已停止")
                             break
                     load_fails = 0
-                    if not self._sleep(2.0):
+                    self._recent_loading_stucks.clear()
+                    self._prev_loading_stuck = False
+                    if not self._sleep(4.0):
                         stop_reason = "stopped"
                         self.log.info("■ 已停止")
                         break
                     continue
-                backoff = min(15, 4 * load_fails)
+                if is_loading_stuck:
+                    backoff = 3.0 if load_fails == 1 else 10.0
+                else:
+                    backoff = min(15, 4 * load_fails)
                 self.log.info(
-                    f"  广告加载失败（{rr.reason}）第{load_fails}/{load_fail_limit}次 → {backoff}s 后重试"
+                    f"  广告加载失败（{rr.reason}）第{load_fails}/{load_fail_limit}次 → {int(backoff)}s 后重试"
                 )
                 if not self._sleep(backoff):
                     stop_reason = "stopped"
@@ -916,7 +1111,13 @@ class Runner:
                     stop_reason = "no_progress"
                     self.log.info(f"■ 连续 {no_progress} 轮未到账，停止")
                     break
-            gap = random.uniform(self.cfg.policy.round_gap_min, self.cfg.policy.round_gap_max)
+            if self._rate_limit_enabled():
+                gap = random.uniform(
+                    max(1.2, self.cfg.policy.round_gap_min),
+                    max(1.8, self.cfg.policy.round_gap_max),
+                )
+            else:
+                gap = random.uniform(self.cfg.policy.round_gap_min, self.cfg.policy.round_gap_max)
             self.log.debug(f"冷却 {gap:.1f}s")
             if not self._sleep(gap):
                 stop_reason = "stopped"

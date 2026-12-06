@@ -1,6 +1,7 @@
 {
   "adb_path": "",
-  "adb_serial": "127.0.0.1:16384",
+  "adb_serial": "auto",
+  "adb_serials": [],
   "app_package": "com.etalien.booster",
   "main_activity": "com.etalien.booster/.ui.MainActivity",
   "ad_activity_markers": [
@@ -80,7 +81,7 @@
     "no_progress_rounds_stop": 5,
     "tap_jitter_px": 18,
     "instant_exit": true,
-    "auto_clean_logs": true,
+    "auto_clean_logs": false,
     "rate_limit_opt": false,
     "dry_run": false,
     "verbose": false

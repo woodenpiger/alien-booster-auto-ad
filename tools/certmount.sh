@@ -29,8 +29,16 @@ for DST in /system/etc/security/cacerts /apex/com.android.conscrypt/cacerts; do
   if [ ! -d "$DST" ]; then
     continue
   fi
-  mount -o bind "$SRC" "$DST" 2>&1 && echo "OK self $DST" || echo "FAIL self $DST"
-  for p in 1 $(pidof zygote 2>/dev/null) $(pidof zygote64 2>/dev/null); do
+  if [ ! -f "$DST/$CERT_NAME" ] || ! cmp -s "$SRC/$CERT_NAME" "$DST/$CERT_NAME" 2>/dev/null; then
+    mount -o bind "$SRC" "$DST" 2>&1 && echo "OK self $DST" || echo "FAIL self $DST"
+  else
+    echo "SKIP self $DST (already mounted)"
+  fi
+  for p in 1 $(pidof zygote 2>/dev/null) $(pidof zygote64 2>/dev/null) $(pidof webview_zygote 2>/dev/null); do
+    if nsenter -t "$p" -m -- cmp -s "$SRC/$CERT_NAME" "$DST/$CERT_NAME" 2>/dev/null; then
+      echo "SKIP $p $DST"
+      continue
+    fi
     if nsenter -t "$p" -m -- mount -o bind "$SRC" "$DST" 2>/dev/null; then
       echo "OK $p $DST"
     else
@@ -44,7 +52,7 @@ for DST in /system/etc/security/cacerts /apex/com.android.conscrypt/cacerts; do
   if [ ! -d "$DST" ]; then
     continue
   fi
-  for p in 1 $(pidof zygote 2>/dev/null) $(pidof zygote64 2>/dev/null); do
+  for p in 1 $(pidof zygote 2>/dev/null) $(pidof zygote64 2>/dev/null) $(pidof webview_zygote 2>/dev/null); do
     n=$(nsenter -t "$p" -m -- ls "$DST" 2>/dev/null | wc -l)
     h=$(nsenter -t "$p" -m -- ls "$DST/$CERT_NAME" 2>/dev/null)
     echo "pid $p $DST: count=$n mitm=$h"

@@ -57,6 +57,32 @@ class FlowMonitor:
             return None
         return None
 
+    def scan_tls_fails(self, start: int) -> list[dict]:
+        """从字节偏移 start 起扫描新增的 TLS 握手失败记录，用于白名单证书故障诊断。"""
+        out: list[dict] = []
+        try:
+            if not self.path.exists():
+                return out
+            size = int(self.path.stat().st_size)
+            offset = start if 0 <= start <= size else 0
+            with self.path.open("rb") as f:
+                f.seek(offset)
+                chunk = f.read()
+            if not chunk:
+                return out
+            for line in chunk.decode("utf-8", errors="replace").splitlines():
+                if '"tls_fail"' not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                if rec.get("tls_fail"):
+                    out.append(rec)
+        except Exception:
+            return out
+        return out
+
     def wait(self, start: int, timeout: float, poll: float = 0.3):
         deadline = time.time() + timeout
         while time.time() < deadline:

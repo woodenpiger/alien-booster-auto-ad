@@ -1,0 +1,2252 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-lens="solid">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlienBooster · 外星仔全自动刷时长助手 v1.0.0-beta.2</title>
+  <meta name="description" content="面向外星仔加速器的 Windows 免安装全自动刷时长助手：四层多开自动发现、4 域白名单抓包早退、主页真值闭环核验。" />
+  <style>
+    /* ==========================================================================
+       AlienBooster Showcase — Liquid Glass (Light) & Obsidian (Dark) Dual Lens
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html *, html *::before, html *::after { font-feature-settings: "calt" 0 !important; }
+
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+      --bg: #e8eef6;
+      --fg: #14161c;
+      --fg-muted: #4b5260;
+      --fg-subtle: #646c7b;
+      --accent: #0066cc;
+      --accent-hover: #0054aa;
+      --accent-soft: rgba(0, 102, 204, 0.1);
+      --on-accent: #ffffff;
+      --success: #16794c;
+      --success-soft: rgba(22, 121, 76, 0.11);
+      --warn: #9a5800;
+      --warn-soft: rgba(154, 88, 0, 0.11);
+      --danger: #c62828;
+
+      --line: rgba(20, 26, 40, 0.1);
+      --line-strong: rgba(20, 26, 40, 0.18);
+
+      --panel-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 250, 255, 0.56) 55%, rgba(252, 254, 255, 0.66) 100%);
+      --card-bg: rgba(255, 255, 255, 0.62);
+      --well-bg: rgba(24, 38, 64, 0.065);
+      --control-bg: rgba(255, 255, 255, 0.72);
+      --glass-rim: rgba(255, 255, 255, 0.92);
+      --glass-edge: rgba(24, 38, 64, 0.11);
+      --glass-shade: rgba(22, 34, 58, 0.14);
+
+      --r-sm: 10px;
+      --r-md: 16px;
+      --r-lg: 22px;
+      --pill: 999px;
+      --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
+      color-scheme: light;
+    }
+
+    [data-lens="obsidian"] {
+      --bg: #08090c;
+      --fg: #f3f5f8;
+      --fg-muted: #b5bccb;
+      --fg-subtle: #8b93a5;
+      --accent: #669df6;
+      --accent-hover: #85b2fa;
+      --accent-soft: rgba(102, 157, 246, 0.16);
+      --on-accent: #070a10;
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --warn: #f5b963;
+      --warn-soft: rgba(245, 185, 99, 0.14);
+      --danger: #f87171;
+
+      --line: rgba(218, 228, 255, 0.09);
+      --line-strong: rgba(218, 228, 255, 0.17);
+
+      --panel-bg: linear-gradient(150deg, rgba(28, 32, 43, 0.74) 0%, rgba(16, 19, 26, 0.66) 58%, rgba(22, 26, 36, 0.72) 100%);
+      --card-bg: rgba(255, 255, 255, 0.055);
+      --well-bg: rgba(0, 0, 0, 0.36);
+      --control-bg: rgba(255, 255, 255, 0.08);
+      --glass-rim: rgba(255, 255, 255, 0.16);
+      --glass-edge: rgba(218, 228, 255, 0.1);
+      --glass-shade: rgba(0, 0, 0, 0.56);
+      color-scheme: dark;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 15px;
+      line-height: 1.62;
+      font-synthesis: none;
+      overflow-x: clip;
+    }
+
+    :lang(zh) :is(h1, h2, h3, h4) {
+      letter-spacing: -0.015em;
+      line-break: strict;
+      text-wrap: balance;
+    }
+
+    :lang(zh) p, :lang(zh) li {
+      line-break: strict;
+      overflow-wrap: break-word;
+      text-wrap: pretty;
+    }
+
+    :lang(zh) :is(em, i) {
+      font-style: normal;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+    img, svg { display: block; max-width: 100%; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; }
+    a { color: inherit; text-decoration: none; }
+    p, h1, h2, h3, h4, ul, ol { margin: 0; }
+    ul, ol { padding: 0; list-style: none; }
+
+    :where(a, button, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ---------------- Studio Architectural Backdrop ---------------- */
+    .studio-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      color: #25406b;
+      background:
+        radial-gradient(72% 65% at 86% 12%, rgba(148, 186, 236, 0.42) 0%, transparent 62%),
+        radial-gradient(60% 60% at 12% 86%, rgba(176, 200, 232, 0.32) 0%, transparent 60%),
+        linear-gradient(142deg, #f3f7fc 0%, #e4edf8 48%, #d6e3f3 100%);
+      transition: background 240ms var(--ease);
+    }
+
+    [data-lens="obsidian"] .studio-backdrop {
+      color: #7c96bd;
+      background:
+        radial-gradient(66% 58% at 84% 14%, rgba(56, 102, 178, 0.25) 0%, transparent 62%),
+        radial-gradient(50% 55% at 14% 85%, rgba(44, 72, 126, 0.16) 0%, transparent 60%),
+        linear-gradient(142deg, #0d1018 0%, #08090c 54%, #101521 100%);
+    }
+
+    .studio-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(24, 42, 74, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 42, 74, 0.055) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    [data-lens="obsidian"] .studio-grid {
+      background-image:
+        linear-gradient(to right, rgba(218, 228, 255, 0.048) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(218, 228, 255, 0.048) 1px, transparent 1px);
+    }
+
+    /* ---------------- Glass Primitives ---------------- */
+    .glass-panel {
+      position: relative;
+      border-radius: var(--r-lg);
+      background: var(--panel-bg);
+      -webkit-backdrop-filter: blur(15px) saturate(155%);
+      backdrop-filter: blur(15px) saturate(155%);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 0 0 1px var(--glass-edge),
+        0 18px 44px -18px var(--glass-shade);
+    }
+
+    [data-lens="obsidian"] .glass-panel {
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+
+    .glass-card {
+      border-radius: var(--r-md);
+      background: var(--card-bg);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 0 0 1px var(--glass-edge);
+    }
+
+    .glass-well {
+      border-radius: var(--r-sm);
+      background: var(--well-bg);
+      box-shadow:
+        inset 0 1px 2px rgba(15, 23, 42, 0.12),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    [data-lens="obsidian"] .glass-well {
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.55),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    /* Focal 1px prism ring only in Obsidian mode on hero preview */
+    [data-lens="obsidian"] .prism-focal::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      pointer-events: none;
+      background: conic-gradient(
+        from 215deg,
+        rgba(102, 157, 246, 0.55),
+        rgba(155, 114, 203, 0.42),
+        rgba(242, 184, 75, 0.36),
+        rgba(102, 157, 246, 0.55)
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.72;
+    }
+
+    /* ---------------- Layout Container ---------------- */
+    .page-shell {
+      position: relative;
+      z-index: 1;
+    }
+
+    main, section, header, footer, nav, article, aside,
+    .hero-grid > *, .workbench > *, .dl-grid > *, .split-demo > *, .stage-bars > * {
+      min-width: 0;
+    }
+
+    .wrap {
+      width: min(1120px, 100% - 32px);
+      margin-inline: auto;
+    }
+
+    section {
+      padding-block: clamp(36px, 5vw, 60px);
+      scroll-margin-top: 76px;
+    }
+
+    /* ---------------- Sticky Topbar ---------------- */
+    .site-nav {
+      position: sticky;
+      top: 12px;
+      z-index: 50;
+      padding-top: 12px;
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 14px;
+      border-radius: var(--pill);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: var(--on-accent);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .ver-pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.88rem;
+      color: var(--fg-muted);
+    }
+
+    .nav-links a {
+      padding-block: 4px;
+      transition: color 150ms var(--ease);
+    }
+
+    .nav-links a:hover { color: var(--fg); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ---------------- Buttons ---------------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 0;
+      border-radius: var(--pill);
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), box-shadow 180ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .btn:active { scale: 0.97; }
+    .btn-sm { min-height: 34px; padding: 6px 13px; font-size: 0.82rem; }
+    .btn-md { min-height: 42px; padding: 9px 20px; font-size: 0.9rem; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.34),
+        0 8px 20px -10px rgba(0, 102, 204, 0.55);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-glass {
+      background: var(--control-bg);
+      color: var(--fg);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 0 0 1px var(--glass-edge);
+    }
+
+    .btn-glass:hover {
+      background: color-mix(in srgb, var(--fg) 7%, var(--control-bg));
+    }
+
+    /* ---------------- Hero Section ---------------- */
+    .hero {
+      padding-top: clamp(28px, 4vw, 48px);
+      padding-bottom: clamp(24px, 3vw, 40px);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: clamp(24px, 3.6vw, 42px);
+      align-items: center;
+    }
+
+    .hero-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--fg-muted);
+      padding: 4px 12px;
+      border-radius: var(--pill);
+      background: var(--card-bg);
+      box-shadow: inset 0 1px 0 var(--glass-rim), 0 0 0 1px var(--glass-edge);
+      margin-bottom: 16px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 3px var(--success-soft);
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3.8vw, 3rem);
+      font-weight: 700;
+      line-height: 1.14;
+      margin-bottom: 14px;
+    }
+
+    .hero-lead {
+      font-size: 1rem;
+      color: var(--fg-muted);
+      max-width: 44ch;
+      margin-bottom: 22px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric-cell {
+      padding: 12px 14px;
+    }
+
+    .metric-cell b {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 2px;
+    }
+
+    .metric-cell span {
+      font-size: 0.78rem;
+      color: var(--fg-muted);
+    }
+
+    /* Interactive App Preview Stage */
+    .stage-frame {
+      padding: 14px;
+    }
+
+    .stage-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .seg-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+
+    .seg-btn:hover { color: var(--fg); }
+
+    .seg-btn[aria-selected="true"] {
+      background: var(--control-bg);
+      color: var(--fg);
+      box-shadow: inset 0 1px 0 var(--glass-rim), 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .stage-viewport {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--well-bg);
+      aspect-ratio: 780 / 512;
+      box-shadow: 0 0 0 1px var(--glass-edge);
+      cursor: zoom-in;
+    }
+
+    .stage-viewport img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transition: opacity 180ms var(--ease);
+    }
+
+    .stage-viewport img.is-fading { opacity: 0.25; }
+
+    .stage-caption-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    .zoom-hint {
+      font-size: 0.76rem;
+      color: var(--fg-subtle);
+      white-space: nowrap;
+    }
+
+    /* ---------------- Section Header ---------------- */
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .sec-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.38rem, 2.4vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .sec-sub {
+      font-size: 0.9rem;
+      color: var(--fg-muted);
+      margin-top: 4px;
+    }
+
+    /* ---------------- Interactive Feature Workbench ---------------- */
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(240px, 0.78fr) minmax(0, 1.22fr);
+      gap: 16px;
+      padding: 16px;
+    }
+
+    .feature-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .feat-tab {
+      text-align: left;
+      border: 0;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background-color 150ms var(--ease), box-shadow 160ms var(--ease);
+    }
+
+    .feat-tab:hover {
+      background: color-mix(in srgb, var(--fg) 5%, transparent);
+    }
+
+    .feat-tab[aria-selected="true"] {
+      background: var(--card-bg);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 0 0 1px var(--glass-edge),
+        0 6px 18px -10px var(--glass-shade);
+    }
+
+    .feat-tab-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .feat-tab strong {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .feat-tag {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .feat-tab span {
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+      line-height: 1.45;
+    }
+
+    .workbench-stage {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+      min-height: 290px;
+    }
+
+    .wb-panel[hidden] { display: none; }
+
+    .wb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .wb-head h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .wb-desc {
+      font-size: 0.88rem;
+      color: var(--fg-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Demo 1: Emulator Discovery */
+    .port-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .port-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 0;
+      width: 100%;
+      text-align: left;
+      background: var(--well-bg);
+      transition: box-shadow 140ms var(--ease), background-color 140ms var(--ease);
+    }
+
+    .port-item > div {
+      min-width: 0;
+    }
+
+    .port-item.is-active {
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .port-name { font-weight: 600; font-size: 0.88rem; }
+    .port-addr { font-family: var(--font-mono); font-size: 0.8rem; color: var(--fg-muted); }
+
+    .badge-ok {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--pill);
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .badge-muted {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--pill);
+      background: var(--well-bg);
+      color: var(--fg-muted);
+    }
+
+    .layer-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .layer-chip {
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: var(--well-bg);
+      font-size: 0.75rem;
+      color: var(--fg-muted);
+      text-align: center;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .layer-chip.is-lit {
+      background: var(--success-soft);
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    /* Demo 2: Whitelist & Port Avoid */
+    .split-demo {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .mini-box {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--well-bg);
+    }
+
+    .mini-box h4 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--fg);
+    }
+
+    .host-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 7px;
+      margin: 0 5px 6px 0;
+      background: var(--control-bg);
+      color: var(--fg);
+      box-shadow: 0 0 0 1px var(--glass-edge);
+    }
+
+    .port-sim-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--well-bg);
+      font-size: 0.84rem;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+
+    .switch-label input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* Demo 3: Fault Resilience */
+    .scenario-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .chip-btn {
+      border: 0;
+      padding: 7px 12px;
+      border-radius: var(--pill);
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--well-bg);
+      color: var(--fg-muted);
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .scenario-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--well-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scenario-card b { font-size: 0.94rem; }
+    .scenario-card p { font-size: 0.85rem; color: var(--fg-muted); }
+
+    .scenario-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    /* Demo 4: 3-Stage Reward Simulator */
+    .stage-bars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stage-box {
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--well-bg);
+    }
+
+    .stage-box-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      margin-bottom: 7px;
+    }
+
+    .bar-track {
+      height: 7px;
+      border-radius: var(--pill);
+      background: color-mix(in srgb, var(--fg) 12%, transparent);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--pill);
+      background: var(--accent);
+      transition: width 220ms var(--ease);
+    }
+
+    .sim-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--well-bg);
+      font-size: 0.84rem;
+    }
+
+    /* ---------------- Rate-Limit Diagnostic & Strategy Estimator ---------------- */
+    .rl-panel {
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .rl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .rl-head h3 {
+      font-size: 1.04rem;
+      font-weight: 700;
+    }
+
+    .rl-body[hidden] { display: none; }
+
+    .rl-warn-banner {
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 24%, transparent);
+    }
+
+    .rl-cols {
+      display: grid;
+      grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
+      gap: 14px;
+    }
+
+    .rl-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .rl-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--well-bg);
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease);
+    }
+
+    .rl-step.is-done {
+      background: var(--success-soft);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 30%, transparent);
+    }
+
+    .rl-step input {
+      margin-top: 3px;
+      accent-color: var(--success);
+      width: 16px;
+      height: 16px;
+      flex: none;
+      cursor: pointer;
+    }
+
+    .rl-step > div > strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--fg);
+      margin-bottom: 2px;
+    }
+
+    .rl-step p strong {
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .rl-step p {
+      font-size: 0.81rem;
+      color: var(--fg-muted);
+      line-height: 1.5;
+    }
+
+    .rl-side {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rl-info-box {
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--well-bg);
+    }
+
+    .rl-info-box h4 {
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--fg);
+    }
+
+    .rl-info-box p,
+    .rl-info-box li {
+      font-size: 0.81rem;
+      color: var(--fg-muted);
+      line-height: 1.55;
+    }
+
+    .rl-info-box ul {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rl-progress-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    .rl-rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .rl-rule-card {
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--well-bg);
+    }
+
+    .rl-rule-card b {
+      display: block;
+      font-size: 0.88rem;
+      margin: 4px 0 5px;
+    }
+
+    .rl-rule-card p {
+      font-size: 0.8rem;
+      color: var(--fg-muted);
+      line-height: 1.5;
+    }
+
+    /* ---------------- Interactive Speed & Strategy Estimator ---------------- */
+    .strategy-panel {
+      padding: 20px;
+    }
+
+    .strategy-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .stat-tile {
+      padding: 15px 16px;
+    }
+
+    .stat-tile span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--fg-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-tile b {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .stat-tile small {
+      display: block;
+      margin-top: 5px;
+      font-size: 0.78rem;
+      color: var(--fg-subtle);
+    }
+
+    .proof-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    .proof-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--pill);
+      background: var(--well-bg);
+    }
+
+    .proof-item strong { color: var(--fg); }
+
+    /* ---------------- Quick Start & Download ---------------- */
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .step-card {
+      padding: 15px 16px;
+    }
+
+    .step-num {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .step-card h3 {
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .step-card p {
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    .dl-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 16px;
+    }
+
+    .dl-card {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hash-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--well-bg);
+    }
+
+    .hash-info {
+      min-width: 0;
+    }
+
+    .hash-info b {
+      display: block;
+      font-size: 0.84rem;
+    }
+
+    .hash-code {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--fg-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 360px;
+    }
+
+    .code-box {
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--well-bg);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.65;
+      color: var(--fg);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* ---------------- Concise FAQ ---------------- */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .faq-item {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .faq-item summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 18px;
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+    }
+
+    .faq-item summary::-webkit-details-marker { display: none; }
+
+    .faq-item summary::after {
+      content: "+";
+      font-size: 1.15rem;
+      color: var(--fg-muted);
+      line-height: 1;
+      transition: transform 150ms var(--ease);
+    }
+
+    .faq-item[open] summary::after {
+      content: "−";
+    }
+
+    .faq-body {
+      padding: 0 18px 16px;
+      font-size: 0.87rem;
+      color: var(--fg-muted);
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    /* ---------------- Footer & Lightbox & Toast ---------------- */
+    .site-footer {
+      padding: 24px 0 42px;
+      font-size: 0.82rem;
+      color: var(--fg-subtle);
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    dialog.lightbox {
+      border: 0;
+      padding: 14px;
+      max-width: min(940px, 94vw);
+      border-radius: var(--r-lg);
+      background: var(--bg);
+      color: var(--fg);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    }
+
+    dialog.lightbox::backdrop {
+      background: rgba(8, 10, 16, 0.72);
+      backdrop-filter: blur(6px);
+    }
+
+    .lightbox-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .lightbox img {
+      border-radius: 12px;
+      max-height: 600px;
+      margin-inline: auto;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 90;
+      padding: 9px 16px;
+      border-radius: var(--pill);
+      background: var(--fg);
+      color: var(--bg);
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    /* ---------------- Responsive ---------------- */
+    @media (max-width: 920px) {
+      .hero-grid,
+      .workbench,
+      .dl-grid,
+      .rl-cols,
+      .rl-rule-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .strategy-grid,
+      .steps-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 734px), (pointer: coarse) {
+      input:not([type="checkbox"]):not([type="radio"]),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .wrap {
+        width: calc(100% - 24px);
+      }
+      .nav-bar {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .ver-pill,
+      .nav-dl-btn {
+        display: none;
+      }
+      .hero-meta {
+        font-size: 0.76rem;
+        flex-wrap: wrap;
+        border-radius: 14px;
+      }
+      .hero-metrics,
+      .split-demo,
+      .stage-bars,
+      .layer-strip,
+      .strategy-grid,
+      .steps-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hash-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .hash-info {
+        width: 100%;
+      }
+      .hash-code {
+        max-width: 100%;
+      }
+      .stage-caption-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .glass-panel {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: var(--bg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-backdrop" aria-hidden="true">
+    <div class="studio-grid"></div>
+  </div>
+
+  <div class="page-shell">
+    <!-- Sticky Navigation -->
+    <header class="site-nav">
+      <div class="wrap">
+        <div class="nav-bar glass-panel">
+          <a class="brand" href="#top">
+            <span class="brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15.5 14" />
+              </svg>
+            </span>
+            <span>AlienBooster</span>
+            <span class="ver-pill num">v1.0.0-beta.2</span>
+          </a>
+
+          <nav class="nav-links" aria-label="页面导航">
+            <a href="#features">核心升级</a>
+            <a href="#strategy">限流与策略</a>
+            <a href="#quickstart">快速上手</a>
+            <a href="#faq">排错问答</a>
+          </nav>
+
+          <div class="nav-actions">
+            <button type="button" class="btn btn-glass btn-sm" id="theme-toggle" aria-pressed="false" title="切换亮色液态玻璃 / 曜石暗镜">
+              <span id="theme-label">曜石暗镜</span>
+            </button>
+            <a class="btn btn-primary btn-sm nav-dl-btn" href="#download">下载便携版</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero & Interactive App Preview -->
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <div class="hero-meta">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Windows x64 免安装 · 引擎 v3.0.0 · 兼容 Android 7–15</span>
+            </div>
+            <h1 class="hero-title">外星仔加速器<br />全自动刷时长助手</h1>
+            <p class="hero-lead">
+              自动识别 MuMu 多开端口，通过 4 域白名单抓包早退与主页真值核验，每日 21 轮稳定领满 360 分钟可暂停时长。
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary btn-md" href="#download">下载 Windows 便携版</a>
+              <a class="btn btn-glass btn-md" href="#features">交互体验新特性</a>
+            </div>
+            <div class="hero-metrics">
+              <div class="metric-cell glass-card">
+                <b class="num">6.5–7.5 min</b>
+                <span>Android 15 刷满 21 轮</span>
+              </div>
+              <div class="metric-cell glass-card">
+                <b class="num">360 分钟</b>
+                <span>每日 3 阶段真值到账</span>
+              </div>
+              <div class="metric-cell glass-card">
+                <b class="num">44.11 MB</b>
+                <span>单文件零 Python 依赖</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-frame glass-panel prism-focal">
+            <div class="stage-toolbar">
+              <div class="seg-tabs glass-well" role="tablist" aria-label="界面视图切换">
+                <button type="button" class="seg-btn" role="tab" data-shot="control" aria-selected="true">主控制台</button>
+                <button type="button" class="seg-btn" role="tab" data-shot="workflow" aria-selected="false">工作流</button>
+                <button type="button" class="seg-btn" role="tab" data-shot="config" aria-selected="false">预检配置</button>
+                <button type="button" class="seg-btn" role="tab" data-shot="accounts" aria-selected="false">多账号</button>
+                <button type="button" class="seg-btn" role="tab" data-shot="logs" aria-selected="false">实时日志</button>
+              </div>
+              <button type="button" class="btn btn-glass btn-sm" id="btn-shot-theme" title="单独对比控制台亮/暗主题">
+                对比暗镜
+              </button>
+            </div>
+
+            <div class="stage-viewport" id="stage-viewport" role="button" tabindex="0" aria-label="放大查看当前界面截图">
+              <img id="stage-img" src="./assets/ui-control-light.png" alt="AlienBooster 主控制台（亮色液态玻璃）" />
+            </div>
+
+            <div class="stage-caption-bar">
+              <span id="stage-caption">主控制台（亮色液态玻璃）· 顶栏支持多开端口切换、时长大卡与防频繁热开关</span>
+              <span class="zoom-hint">点击放大</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Core Upgrades Workbench -->
+      <section id="features">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">v1.0.0-beta.2 核心升级</h2>
+              <p class="sec-sub">点击左侧模块，直接交互验证四项关键工程改进。</p>
+            </div>
+          </div>
+
+          <div class="workbench glass-panel">
+            <div class="feature-tabs" role="tablist" aria-label="核心特性切换">
+              <button type="button" class="feat-tab" role="tab" data-feat="discovery" aria-selected="true">
+                <div class="feat-tab-top">
+                  <strong>四层多开自动发现</strong>
+                  <span class="feat-tag">免填端口</span>
+                </div>
+                <span>MuMuManager + 并发快筛 + boot_id 去重，优先选中外星仔实例。</span>
+              </button>
+
+              <button type="button" class="feat-tab" role="tab" data-feat="mitm" aria-selected="false">
+                <div class="feat-tab-top">
+                  <strong>4 域白名单与端口避让</strong>
+                  <span class="feat-tag">根治白屏</span>
+                </div>
+                <span>仅解密奖励校验域，广告视频原生透传；8080 被占自动切 18080+。</span>
+              </button>
+
+              <button type="button" class="feat-tab" role="tab" data-feat="resilience" aria-selected="false">
+                <div class="feat-tab-top">
+                  <strong>32s 温和容错与防劫持</strong>
+                  <span class="feat-tag">反卡死</span>
+                </div>
+                <span>对齐 30s 瀑布流不误杀，纯白屏 31s 脱离，浏览器外跳秒强停。</span>
+              </button>
+
+              <button type="button" class="feat-tab" role="tab" data-feat="verify" aria-selected="false">
+                <div class="feat-tab-top">
+                  <strong>真值闭环与日志留存</strong>
+                  <span class="feat-tag">防伪到账</span>
+                </div>
+                <span>三信号 ~0.9s 验真早退，结束必还原直连，日志默认保留至 logs/。</span>
+              </button>
+            </div>
+
+            <div class="workbench-stage glass-card">
+              <!-- Panel 1: Discovery -->
+              <div class="wb-panel" data-panel="discovery">
+                <div class="wb-head">
+                  <h3>模拟器动态端口自动发现</h3>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-scan-emu">↻ 模拟扫描多开</button>
+                </div>
+                <p class="wb-desc">默认 <code>adb_serial: "auto"</code>，启动后新开模拟器也可在顶栏一键刷新切换。</p>
+                <div class="port-list" id="port-list">
+                  <button type="button" class="port-item is-active" data-port="127.0.0.1:16384">
+                    <div>
+                      <div class="port-name">MuMu 12 · 实例 0（Android 15）</div>
+                      <div class="port-addr">127.0.0.1:16384 · 已自动合并 emulator-5554</div>
+                    </div>
+                    <span class="badge-ok">外星仔在线 · 已选</span>
+                  </button>
+                  <button type="button" class="port-item" data-port="127.0.0.1:16416">
+                    <div>
+                      <div class="port-name">MuMu 12 · 多开 1（Android 12）</div>
+                      <div class="port-addr">127.0.0.1:16416 · 已自动合并 7555 别名</div>
+                    </div>
+                    <span class="badge-muted">在线 · 可切换</span>
+                  </button>
+                </div>
+                <div class="layer-strip" id="layer-strip">
+                  <div class="layer-chip is-lit">1. MuMuManager</div>
+                  <div class="layer-chip is-lit">2. 150ms 快筛</div>
+                  <div class="layer-chip is-lit">3. boot_id 去重</div>
+                  <div class="layer-chip is-lit">4. 优选外星仔</div>
+                </div>
+              </div>
+
+              <!-- Panel 2: MITM & Port -->
+              <div class="wb-panel" data-panel="mitm" hidden>
+                <div class="wb-head">
+                  <h3>白名单 TLS 解密与代理端口避让</h3>
+                  <span class="badge-ok num" id="mitm-port-badge">当前代理 127.0.0.1:8080</span>
+                </div>
+                <p class="wb-desc">仅重签业务与激励校验 4 域，其余素材直连透传，同时兼容 Android 14/15 Conscrypt APEX 证书挂载。</p>
+                <div class="split-demo">
+                  <div class="mini-box">
+                    <h4>解密白名单（仅 4 域）</h4>
+                    <span class="host-pill">et-api.com</span>
+                    <span class="host-pill">pangolin-sdk-toutiao.com</span>
+                    <span class="host-pill">pangolin-sdk-toutiao-b.com</span>
+                    <span class="host-pill">csjplatform.com</span>
+                  </div>
+                  <div class="mini-box">
+                    <h4>原生 TLS 透传（不重签）</h4>
+                    <span class="host-pill">广告视频 CDN</span>
+                    <span class="host-pill">Sigmob 互动页</span>
+                    <span class="host-pill">倍孜 WebView</span>
+                    <span class="host-pill">第三方落地页</span>
+                  </div>
+                </div>
+                <div class="port-sim-bar">
+                  <label class="switch-label">
+                    <input type="checkbox" id="chk-clash-conflict" />
+                    <span>模拟本机 Clash / V2Ray 占用 8080 端口</span>
+                  </label>
+                  <span id="port-conflict-note" class="num">8080 空闲，直接绑定</span>
+                </div>
+              </div>
+
+              <!-- Panel 3: Resilience -->
+              <div class="wb-panel" data-panel="resilience" hidden>
+                <div class="wb-head">
+                  <h3>广告全链路容错演练</h3>
+                  <span class="badge-ok">6 / 6 故障模拟通过</span>
+                </div>
+                <p class="wb-desc">点击不同异常场景，查看引擎的温和恢复策略（避免频繁强杀加重风控）。</p>
+                <div class="scenario-chips" id="scenario-chips">
+                  <button type="button" class="chip-btn" data-sc="slow" aria-pressed="true">慢瀑布流 20.6s</button>
+                  <button type="button" class="chip-btn" data-sc="timeout" aria-pressed="false">30s 假死超时</button>
+                  <button type="button" class="chip-btn" data-sc="white" aria-pressed="false">广告纯白屏</button>
+                  <button type="button" class="chip-btn" data-sc="hijack" aria-pressed="false">误跳外部浏览器</button>
+                  <button type="button" class="chip-btn" data-sc="sigmob" aria-pressed="false">Sigmob 结束页</button>
+                </div>
+                <div class="scenario-card" id="scenario-output">
+                  <b>32 秒完整等待 · 0 误杀</b>
+                  <p>对齐 GroMore 30000ms 官方瀑布流超时，取消加载中途无效补点，20.6s 慢广告自然起播并正常结算。</p>
+                  <div class="scenario-meta">
+                    <span class="badge-ok">无强杀 App</span>
+                    <span class="badge-muted">正常秒开广告零延迟</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panel 4: Truth Verify Simulator -->
+              <div class="wb-panel" data-panel="verify" hidden>
+                <div class="wb-head">
+                  <h3>每日 21 轮真值核验模拟</h3>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-sim-round">+1 轮到账</button>
+                    <button type="button" class="btn btn-glass btn-sm" id="btn-sim-reset">重置</button>
+                  </div>
+                </div>
+                <p class="wb-desc">抓包 200 + <code>onReward()</code> + 余额保活确认后毫秒拉回，仅以主页控件真实上涨计入成功。</p>
+                <div class="stage-bars">
+                  <div class="stage-box">
+                    <div class="stage-box-top"><span>阶段一 (20m)</span><b class="num" id="sim-s1">9 / 9</b></div>
+                    <div class="bar-track"><div class="bar-fill" id="sim-b1" style="width:100%"></div></div>
+                  </div>
+                  <div class="stage-box">
+                    <div class="stage-box-top"><span>阶段二 (30m)</span><b class="num" id="sim-s2">3 / 3</b></div>
+                    <div class="bar-track"><div class="bar-fill" id="sim-b2" style="width:100%"></div></div>
+                  </div>
+                  <div class="stage-box">
+                    <div class="stage-box-top"><span>加油包 (10m)</span><b class="num" id="sim-s3">3 / 9</b></div>
+                    <div class="bar-track"><div class="bar-fill" id="sim-b3" style="width:33%"></div></div>
+                  </div>
+                </div>
+                <div class="sim-summary">
+                  <span>累计真实入账：<strong class="num" id="sim-total">300 / 360 分钟（15 / 21 轮）</strong></span>
+                  <span class="badge-ok num">验真耗时 ~0.9s / 轮</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rate-Limit Troubleshooting & Strategy Estimator -->
+      <section id="strategy">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">限流排查与防风控方案</h2>
+              <p class="sec-sub">先区分你遇到的是「广告联盟无填充限流」还是「单机超 50 次频控」，再按步骤处理。</p>
+            </div>
+            <div class="seg-tabs glass-well" role="tablist" aria-label="限流类型切换" id="rl-tabs">
+              <button type="button" class="seg-btn" role="tab" data-rl="nofill" aria-selected="true">① 广告无填充 / 卡加载（常见）</button>
+              <button type="button" class="seg-btn" role="tab" data-rl="freq50" aria-selected="false">② 单机超 50 次 30 秒频控</button>
+            </div>
+          </div>
+
+          <div class="rl-panel glass-panel">
+            <!-- Rate Limit Type 1: Ad-Network No-Fill Throttling -->
+            <div class="rl-body" data-rl-panel="nofill">
+              <div class="rl-warn-banner">
+                核心提醒：只改模拟器机型无效！必须同时「清除外星仔全部数据」+「随机换真机型号与 IMEI / Android ID / MAC 并重启」，否则旧的 CACHE_ANDROID_ID 与穿山甲 openudid 仍留在本地缓存。
+              </div>
+
+              <div class="rl-cols">
+                <div>
+                  <div class="rl-checklist" id="rl-checklist">
+                    <label class="rl-step">
+                      <input type="checkbox" class="rl-chk" />
+                      <div>
+                        <strong>第 1 步 · 排查网络与宽带 IP 限流</strong>
+                        <p>刷取期间<strong>彻底关闭梯子 / VPN / 全局代理</strong>（穿山甲 / 倍孜 / 优量汇 / Sigmob 遇海外 IP 或代理会直接 0 填充）。同宽带多机并发被限流时，重拨宽带换公网 IP 或临时切手机热点。</p>
+                      </div>
+                    </label>
+
+                    <label class="rl-step">
+                      <input type="checkbox" class="rl-chk" />
+                      <div>
+                        <strong>第 2 步 · 清除「外星仔加速器」全部数据</strong>
+                        <p>在安卓系统设置 → 应用管理 → 外星仔加速器 → 点击<strong>清除全部数据</strong>，彻底抹掉旧的 <code>CACHE_ANDROID_ID</code> 及各广告 SDK 本地缓存的 <code>did / openudid</code>。</p>
+                      </div>
+                    </label>
+
+                    <label class="rl-step">
+                      <input type="checkbox" class="rl-chk" />
+                      <div>
+                        <strong>第 3 步 · MuMu 随机换真机 + 改设备码并重启</strong>
+                        <p>在 MuMu 设置 → <strong>设备</strong>中随机切换主流真机型号（小米 / OPPO / vivo）+ 随机 IMEI / Android ID / MAC → <strong>重启模拟器</strong> → 重新登录外星仔即可恢复满额填充。</p>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div class="rl-progress-foot">
+                    <span id="rl-check-status">勾选上方排查步骤（0 / 3 已完成）</span>
+                    <button type="button" class="btn btn-glass btn-sm" id="btn-rl-reset">重置勾选</button>
+                  </div>
+                </div>
+
+                <div class="rl-side">
+                  <div class="rl-info-box">
+                    <h4>为什么程序不第一时间强杀 App？</h4>
+                    <p>频繁 <code>force-stop</code> 会向广告联盟持续制造「请求未曝光」，反而加重设备降权。本版内置<strong>温和容错</strong>：</p>
+                    <ul style="margin-top:6px;">
+                      <li>• 完整等待 <strong>32 秒</strong>（对齐 GroMore 30s 官方瀑布流）且中途不无效补点；</li>
+                      <li>• 前 2 次满 32 秒超时<strong>不强杀 App</strong>，仅原地退避 <code>3s / 10s</code> 重试；</li>
+                      <li>• 连续 <strong>3 次</strong>满 32s 全失败（或 5 分钟累计满 4 次）才兜底重启 1 次解锁。</li>
+                    </ul>
+                  </div>
+
+                  <div class="rl-info-box">
+                    <h4>长期防限流最佳实践</h4>
+                    <p>每天两刷（42 轮 / +12h）建议开 <strong>2 个 MuMu 多开「一机一号」各刷 21 轮</strong>：单机日刷量减半、远离 50 次门槛，高价源续航从 <code>1–3 天</code> 提升至 <code>4–10 天</code>，含兜底总续航达 <code>7–15 天+</code>。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rate Limit Type 2: >50/day Official 30s Local Cooldown -->
+            <div class="rl-body" data-rl-panel="freq50" hidden>
+              <div class="rl-warn-banner">
+                触发条件：同一台模拟器单日观看超 50 次时，外星仔客户端会触发官方 30 秒间隔拦截（弹出「请 XX 秒后再试」）。单机每天 1~2 套（21~42 轮）不会触发，日常请保持「防频繁」关闭。
+              </div>
+
+              <div class="rl-rule-grid">
+                <div class="rl-rule-card">
+                  <span class="badge-ok">日常推荐（默认）</span>
+                  <b>≤ 50 次/日 → 防频繁：关</b>
+                  <p>全程不因频控强杀 App，保持约 <code>18–22s/轮</code> 全速连刷；偶发遇到倒计时提示也只自然等完继续，不额外增加重启风控。</p>
+                </div>
+
+                <div class="rl-rule-card">
+                  <span class="feat-tag">按需热切换</span>
+                  <b>＞ 50 次/日 → 防频繁：开</b>
+                  <p>过滤主页透明插屏假冷却，将轮间冷却收紧至 <code>30.15s</code>（单套约 <code>11 分 16 秒</code>，零撞锁）。剩余冷却 <code>&lt; 16s</code> 平稳等待，<code>≥ 16s</code> 自动重启清零。</p>
+                </div>
+
+                <div class="rl-rule-card">
+                  <span class="badge-muted">防误解说明</span>
+                  <b>仅重启模拟器内 App</b>
+                  <p>触发重启时仅通过 ADB 重启模拟器内的「外星仔加速器」，<strong>不会关闭 Windows 桌面端</strong>；若担心重启风控，保持关闭或改用多开一机一号即可。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="strategy-panel glass-panel">
+            <div class="rl-head">
+              <div>
+                <h3>实测耗时与「每天两刷」续航对比</h3>
+                <p class="sec-sub">切换不同刷取习惯，对比实测速度、防频繁开关与广告源续航。</p>
+              </div>
+              <div class="seg-tabs glass-well" role="tablist" aria-label="刷取场景选择" id="strategy-tabs">
+                <button type="button" class="seg-btn" role="tab" data-plan="single1" aria-selected="true">单机 1 刷 (+6h)</button>
+                <button type="button" class="seg-btn" role="tab" data-plan="single2" aria-selected="false">单机 2 刷 (+12h)</button>
+                <button type="button" class="seg-btn" role="tab" data-plan="dual" aria-selected="false">双多开推荐 (+12h)</button>
+                <button type="button" class="seg-btn" role="tab" data-plan="over50" aria-selected="false">单机超 50 次</button>
+              </div>
+            </div>
+
+            <div class="strategy-grid" style="margin-top:0;">
+              <div class="stat-tile glass-card">
+                <span>实测总耗时</span>
+                <b class="num" id="st-time">6.5–7.5 分钟</b>
+                <small id="st-time-note">Android 15（Android 12 约 7.5–8.5 分钟）</small>
+              </div>
+              <div class="stat-tile glass-card">
+                <span>防频繁开关</span>
+                <b id="st-opt">保持关闭（默认）</b>
+                <small id="st-opt-note">不强杀 App，单轮均速 ~18–22s</small>
+              </div>
+              <div class="stat-tile glass-card">
+                <span>广告源预计续航</span>
+                <b class="num" id="st-life">约 7–15 天+</b>
+                <small id="st-life-note">高价源 4–10 天，含倍孜/Sigmob 兜底 7–15 天+</small>
+              </div>
+              <div class="stat-tile glass-card">
+                <span>维护建议</span>
+                <b id="st-tip">每 1–2 周刷新一次</b>
+                <small id="st-tip-note">遇卡加载时按上方 3 步做 1 分钟原地刷新</small>
+              </div>
+            </div>
+
+            <div class="proof-strip">
+              <span class="proof-item"><strong>洁净室回归</strong> 4 / 4 场景通过</span>
+              <span class="proof-item"><strong>故障模拟</strong> 6 / 6 场景通过</span>
+              <span class="proof-item"><strong>内存占用</strong> 运行 163–234 MB · 闲置 21–30 MB</span>
+              <span class="proof-item"><strong>收尾安全</strong> 退出必恢复 <code>http_proxy=null</code> 直连</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Start & Download Verification -->
+      <section id="quickstart">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">四步上手与便携版校验</h2>
+              <p class="sec-sub">无需安装 Python；解压后双击运行，默认保留日志至 <code>logs/</code> 且退出自动还原直连。</p>
+            </div>
+          </div>
+
+          <div class="steps-row">
+            <article class="step-card glass-card">
+              <span class="step-num">01</span>
+              <h3>解压便携包</h3>
+              <p>下载 <code>AlienBooster-Windows-x64.zip</code> 并解压至任意目录。</p>
+            </article>
+            <article class="step-card glass-card">
+              <span class="step-num">02</span>
+              <h3>打开外星仔主页</h3>
+              <p>启动 MuMu 12（建议开 Root），登录外星仔停留在领时长页。</p>
+            </article>
+            <article class="step-card glass-card">
+              <span class="step-num">03</span>
+              <h3>自动发现端口</h3>
+              <p>运行 <code>AlienBooster.exe</code>，自动识端口并读出 UID 与时长。</p>
+            </article>
+            <article class="step-card glass-card">
+              <span class="step-num">04</span>
+              <h3>点击开始刷</h3>
+              <p>自动刷满今日 21 轮（+6 小时），完成后自动恢复直连上网。</p>
+            </article>
+          </div>
+
+          <div class="dl-grid" id="download">
+            <div class="dl-card glass-panel">
+              <div class="wb-head" style="margin-bottom:0;">
+                <div>
+                  <h3>v1.0.0-beta.2 发行包校验</h3>
+                  <p class="sec-sub">内含 <code>AlienBooster.exe</code> + <code>config.json</code> + <code>使用说明.txt</code></p>
+                </div>
+                <a class="btn btn-primary btn-sm" href="https://github.com/woodenpiger/alien-booster-auto-ad/releases" target="_blank" rel="noopener">前往 Releases 下载</a>
+              </div>
+
+              <div class="hash-row">
+                <div class="hash-info">
+                  <b>AlienBooster-Windows-x64.zip（44.11 MB）</b>
+                  <span class="hash-code">b17aff9f5540168c3528d9c9b099386ebb0efa01ee5246f69793dfa1663bb9cc</span>
+                </div>
+                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="b17aff9f5540168c3528d9c9b099386ebb0efa01ee5246f69793dfa1663bb9cc">复制 SHA-256</button>
+              </div>
+
+              <div class="hash-row">
+                <div class="hash-info">
+                  <b>AlienBooster.exe（44.43 MB）</b>
+                  <span class="hash-code">fad94a7d0551cf69da9417a5d4133cc12ba932be479c9c124eaf9b7bf7c8c4f9</span>
+                </div>
+                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="fad94a7d0551cf69da9417a5d4133cc12ba932be479c9c124eaf9b7bf7c8c4f9">复制 SHA-256</button>
+              </div>
+            </div>
+
+            <div class="dl-card glass-panel">
+              <div class="wb-head" style="margin-bottom:0;">
+                <h3>开发者 / 校验命令</h3>
+                <div class="seg-tabs glass-well" role="tablist" id="cmd-tabs">
+                  <button type="button" class="seg-btn" role="tab" data-cmd="cli" aria-selected="true">源码与 CLI</button>
+                  <button type="button" class="seg-btn" role="tab" data-cmd="verify" aria-selected="false">校验与打包</button>
+                </div>
+              </div>
+              <div class="code-box" id="cmd-box">pip install -r requirements.txt
+python app/app.py
+python -m alienbooster.cli --selfcheck
+python -m alienbooster.cli --rounds 21</div>
+              <div style="display:flex;justify-content:flex-end;">
+                <button type="button" class="btn btn-glass btn-sm" id="btn-copy-cmd">复制命令</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Minimal Concise FAQ -->
+      <section id="faq" style="padding-top: 12px;">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">常见问题与防风控</h2>
+            </div>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item glass-card" open>
+              <summary>未开 Root 或本机 8080 端口被占用能用吗？</summary>
+              <div class="faq-body">
+                可以。未开 Root 时自动降级为「直连 + 主页真值 + <code>logcat</code>」模式；本机 8080 被其他软件占用时自动避让至 <code>18080–18099</code> 空闲端口，不干扰第三方软件（注意刷广告期间仍需关闭代理/梯子以免 0 填充）。
+              </div>
+            </details>
+
+            <details class="faq-item glass-card">
+              <summary>抓包证书安全吗？保留在 logs/ 的日志怎么清理？</summary>
+              <div class="faq-body">
+                安装包不含任何固定私钥或他人凭据，首次抓包时在当前电脑 <code>%LOCALAPPDATA%\AlienBooster\mitm-ca</code> 现场生成独立随机 CA，退出时必定清空模拟器代理还原直连。日志可在「实时运行日志」页点击<strong>清理文件</strong>，或在配置页关闭「保留日志」切回刷完自动删除。
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <span>免责声明：本项目仅用于学习研究 Android 自动化测试、本地 HTTPS 抓包分析与桌面客户端工程实践，请勿用于违反服务条款或法律法规的用途。</span>
+        <a href="https://github.com/woodenpiger/alien-booster-auto-ad" target="_blank" rel="noopener">GitHub 仓库</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Native Image Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="界面高清预览">
+    <div class="lightbox-top">
+      <span id="lightbox-title">界面预览</span>
+      <button type="button" class="btn btn-glass btn-sm" id="btn-close-lightbox">关闭</button>
+    </div>
+    <img id="lightbox-img" src="./assets/ui-control-light.png" alt="高清预览" />
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeLabel = document.getElementById('theme-label');
+      const btnShotTheme = document.getElementById('btn-shot-theme');
+      const stageImg = document.getElementById('stage-img');
+      const stageCaption = document.getElementById('stage-caption');
+      const stageViewport = document.getElementById('stage-viewport');
+      const lightbox = document.getElementById('lightbox');
+      const lightboxImg = document.getElementById('lightbox-img');
+      const lightboxTitle = document.getElementById('lightbox-title');
+      const toastEl = document.getElementById('toast');
+
+      let activeShot = 'control';
+      let forceObsidianShot = false;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2200);
+      }
+
+      const SHOTS = {
+        controlLight: {
+          src: './assets/ui-control-light.png',
+          caption: '主控制台（亮色液态玻璃）· 顶栏支持多开端口切换、时长大卡与防频繁热开关'
+        },
+        controlDark: {
+          src: './assets/ui-control-obsidian.png',
+          caption: '主控制台（曜石暗镜）· 低眩光暗色光学玻璃，支持一键切换'
+        },
+        workflow: {
+          src: './assets/workflow-animation.gif',
+          caption: '六步全自动闭环 · 发现设备 → 本机 CA → 起播防偏航 → 早退验真 → 还原直连'
+        },
+        config: {
+          src: './assets/ui-system-config.png',
+          caption: '环境预检与配置 · 四项只读检测不耗次数，内置代理守卫与日志留存开关'
+        },
+        accounts: {
+          src: './assets/ui-accounts.png',
+          caption: '多账号档案 · 按 UID 自动记录昵称、余额模板与当日进度，一键切换'
+        },
+        logs: {
+          src: './assets/ui-logs.png',
+          caption: '实时运行日志 · 分类筛选最近 400 行，支持打开目录与一键清理磁盘日志'
+        }
+      };
+
+      function renderShot() {
+        const isDark = root.dataset.lens === 'obsidian';
+        let item;
+        if (activeShot === 'control') {
+          const useDark = forceObsidianShot ? !isDark : isDark;
+          item = useDark ? SHOTS.controlDark : SHOTS.controlLight;
+          btnShotTheme.hidden = false;
+          btnShotTheme.textContent = useDark ? '切回亮色图' : '对比暗镜图';
+        } else {
+          item = SHOTS[activeShot];
+          btnShotTheme.hidden = true;
+        }
+        stageImg.classList.add('is-fading');
+        setTimeout(() => {
+          stageImg.src = item.src;
+          stageImg.alt = item.caption;
+          stageCaption.textContent = item.caption;
+          stageImg.classList.remove('is-fading');
+        }, 90);
+      }
+
+      // Theme toggle (Light Liquid Glass <-> Obsidian Dark)
+      themeToggle.addEventListener('click', () => {
+        const toDark = root.dataset.lens !== 'obsidian';
+        root.dataset.lens = toDark ? 'obsidian' : 'solid';
+        root.dataset.theme = toDark ? 'dark' : 'light';
+        themeToggle.setAttribute('aria-pressed', String(toDark));
+        themeLabel.textContent = toDark ? '亮色玻璃' : '曜石暗镜';
+        forceObsidianShot = false;
+        renderShot();
+      });
+
+      btnShotTheme.addEventListener('click', () => {
+        forceObsidianShot = !forceObsidianShot;
+        renderShot();
+      });
+
+      // Stage view tabs
+      document.querySelectorAll('[data-shot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-shot]').forEach((b) => b.setAttribute('aria-selected', 'false'));
+          btn.setAttribute('aria-selected', 'true');
+          activeShot = btn.dataset.shot;
+          forceObsidianShot = false;
+          renderShot();
+        });
+      });
+
+      // Lightbox
+      function openLightbox() {
+        lightboxImg.src = stageImg.src;
+        lightboxTitle.textContent = stageCaption.textContent;
+        lightbox.showModal();
+      }
+      stageViewport.addEventListener('click', openLightbox);
+      stageViewport.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(); }
+      });
+      document.getElementById('btn-close-lightbox').addEventListener('click', () => lightbox.close());
+      lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+
+      // Feature Workbench Tabs
+      document.querySelectorAll('.feat-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.feat-tab').forEach((t) => t.setAttribute('aria-selected', 'false'));
+          tab.setAttribute('aria-selected', 'true');
+          const key = tab.dataset.feat;
+          document.querySelectorAll('.wb-panel').forEach((p) => {
+            p.hidden = p.dataset.panel !== key;
+          });
+        });
+      });
+
+      // Demo 1: Emulator Port Switcher & Rescan Animation
+      const portList = document.getElementById('port-list');
+      const layerChips = Array.from(document.querySelectorAll('#layer-strip .layer-chip'));
+      portList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.port-item');
+        if (!btn) return;
+        portList.querySelectorAll('.port-item').forEach((item) => {
+          const on = item === btn;
+          item.classList.toggle('is-active', on);
+          const badge = item.querySelector('span');
+          badge.className = on ? 'badge-ok' : 'badge-muted';
+          badge.textContent = on ? '外星仔在线 · 已选' : '在线 · 可切换';
+        });
+        showToast(`已切换目标实例：${btn.dataset.port}`);
+      });
+
+      document.getElementById('btn-scan-emu').addEventListener('click', () => {
+        layerChips.forEach((c) => c.classList.remove('is-lit'));
+        layerChips.forEach((c, idx) => {
+          setTimeout(() => c.classList.add('is-lit'), (idx + 1) * 140);
+        });
+        setTimeout(() => showToast('四层扫描完成：发现 2 个去重后的在线多开实例'), 620);
+      });
+
+      // Demo 2: 8080 Conflict Simulator
+      const chkConflict = document.getElementById('chk-clash-conflict');
+      const mitmBadge = document.getElementById('mitm-port-badge');
+      const conflictNote = document.getElementById('port-conflict-note');
+      chkConflict.addEventListener('change', () => {
+        if (chkConflict.checked) {
+          mitmBadge.textContent = '已自动切换 127.0.0.1:18080';
+          conflictNote.textContent = '探测到 8080 被占用 → SO_EXCLUSIVEADDRUSE 自动避让';
+        } else {
+          mitmBadge.textContent = '当前代理 127.0.0.1:8080';
+          conflictNote.textContent = '8080 空闲，直接绑定';
+        }
+      });
+
+      // Demo 3: Fault Resilience Scenarios
+      const SCENARIOS = {
+        slow: {
+          title: '32 秒完整等待 · 0 误杀',
+          desc: '对齐 GroMore 30000ms 官方瀑布流超时，取消加载中途无效补点，20.6s 慢广告自然起播并正常结算。',
+          tags: ['无强杀 App', '正常秒开广告零延迟']
+        },
+        timeout: {
+          title: '前 2 次原地退避 · 连败 3 次才兜底重启',
+          desc: '前 2 次满 32 秒超时仅原地退避 3s / 10s 直接重开；连续 3 次全失败（或 5 分钟满 4 次）才重启外星仔 1 次解除加载锁死。',
+          tags: ['防频繁强杀风控', '自动解除加载锁']
+        },
+        white: {
+          title: '纯白屏约 31 秒提前脱离重试',
+          desc: '播放满 26s 起每 5s 采样控件树；连续 2 次确认纯白 WebView 或证书错误页时，先复核抓包 / logcat / 余额三信号防漏奖再退出。',
+          tags: ['告别干等 110s', '三信号防漏奖']
+        },
+        hijack: {
+          title: '外跳浏览器直接 am force-stop 强停',
+          desc: '中途被重定向至 Chrome / Edge / UC / 夸克等外部浏览器时，直接强停该外部浏览器立刻露回底层广告；内部设置页精确放行不误判。',
+          tags: ['瞬时回广告页', '防多标签卡死']
+        },
+        sigmob: {
+          title: 'Sigmob 结束页智能结算识别',
+          desc: '不走穿山甲 reward 校验的渠道出现「已获得奖励」或 36s+ 无倒计时且出现关闭按钮时，主动点关触发真实结算。',
+          tags: ['全渠道兼容', '主动触发发奖']
+        }
+      };
+
+      const scOut = document.getElementById('scenario-output');
+      document.getElementById('scenario-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip-btn');
+        if (!btn) return;
+        document.querySelectorAll('#scenario-chips .chip-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        const d = SCENARIOS[btn.dataset.sc];
+        scOut.innerHTML = `
+          <b>${d.title}</b>
+          <p>${d.desc}</p>
+          <div class="scenario-meta">
+            <span class="badge-ok">${d.tags[0]}</span>
+            <span class="badge-muted">${d.tags[1]}</span>
+          </div>`;
+      });
+
+      // Demo 4: 3-Stage Daily Reward Simulator
+      let simRounds = 15;
+      function updateSim() {
+        const s1 = Math.min(simRounds, 9);
+        const s2 = Math.min(Math.max(simRounds - 9, 0), 3);
+        const s3 = Math.min(Math.max(simRounds - 12, 0), 9);
+        const mins = s1 * 20 + s2 * 30 + s3 * 10;
+        document.getElementById('sim-s1').textContent = `${s1} / 9`;
+        document.getElementById('sim-s2').textContent = `${s2} / 3`;
+        document.getElementById('sim-s3').textContent = `${s3} / 9`;
+        document.getElementById('sim-b1').style.width = `${(s1 / 9) * 100}%`;
+        document.getElementById('sim-b2').style.width = `${(s2 / 3) * 100}%`;
+        document.getElementById('sim-b3').style.width = `${(s3 / 9) * 100}%`;
+        document.getElementById('sim-total').textContent = `${mins} / 360 分钟（${simRounds} / 21 轮）`;
+      }
+      document.getElementById('btn-sim-round').addEventListener('click', () => {
+        if (simRounds >= 21) {
+          showToast('今日 21 轮（360 分钟）已全部真值到账，自动收尾还原直连');
+          return;
+        }
+        simRounds += 1;
+        updateSim();
+        if (simRounds === 21) showToast('今日 21 / 21 已满，自动关闭抓包并还原直连');
+      });
+      document.getElementById('btn-sim-reset').addEventListener('click', () => {
+        simRounds = 0;
+        updateSim();
+      });
+
+      // Rate-Limit Type Tabs & Recovery Checklist
+      document.getElementById('rl-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        document.querySelectorAll('#rl-tabs .seg-btn').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        const key = btn.dataset.rl;
+        document.querySelectorAll('[data-rl-panel]').forEach((p) => {
+          p.hidden = p.dataset.rlPanel !== key;
+        });
+      });
+
+      const rlChecks = Array.from(document.querySelectorAll('#rl-checklist .rl-chk'));
+      const rlStatus = document.getElementById('rl-check-status');
+      function syncRlChecklist() {
+        let done = 0;
+        rlChecks.forEach((chk) => {
+          const row = chk.closest('.rl-step');
+          row.classList.toggle('is-done', chk.checked);
+          if (chk.checked) done += 1;
+        });
+        rlStatus.textContent = done === rlChecks.length
+          ? '全部 3 步已完成，重新登录外星仔即可恢复满额广告填充'
+          : `勾选上方排查步骤（${done} / ${rlChecks.length} 已完成）`;
+      }
+      rlChecks.forEach((chk) => chk.addEventListener('change', syncRlChecklist));
+      document.getElementById('btn-rl-reset').addEventListener('click', () => {
+        rlChecks.forEach((chk) => { chk.checked = false; });
+        syncRlChecklist();
+      });
+
+      // Strategy Estimator
+      const PLANS = {
+        single1: {
+          time: '6.5–7.5 分钟',
+          timeNote: 'Android 15（Android 12 约 7.5–8.5 分钟）',
+          opt: '保持关闭（默认）',
+          optNote: '未满 50 次门槛，不强杀 App，均速 ~18–22s/轮',
+          life: '约 7–15 天+',
+          lifeNote: '单机仅 21 轮/日，广告高价源更稳定',
+          tip: '开箱直刷即可',
+          tipNote: '遇卡加载时再做 1 分钟原地刷新'
+        },
+        single2: {
+          time: '约 14–17 分钟',
+          timeNote: '累计 42 轮（+12 小时），仍未达 50 次拦截',
+          opt: '保持关闭（默认）',
+          optNote: '无需开启防频繁，自然连刷即可',
+          life: '约 3–7 天',
+          lifeNote: '高价源约 1–3 天，含倍孜/Sigmob 兜底 3–7 天',
+          tip: '每 3–5 天原地刷新',
+          tipNote: '清外星仔全部数据 + 随机换机型设备码并重启'
+        },
+        dual: {
+          time: '约 14–17 分钟',
+          timeNote: '2 个 MuMu 多开一机一号，各刷 21 轮（+12 小时）',
+          opt: '保持关闭（推荐）',
+          optNote: '单机日刷量减半，彻底远离 50 次频控线',
+          life: '约 7–15 天+',
+          lifeNote: '高价源续航 4–10 天，总续航 7–15 天+',
+          tip: '每 1–2 周刷新一次',
+          tipNote: '顶栏一键切换多开端口，省心且风控最低'
+        },
+        over50: {
+          time: '约 11 分 16 秒',
+          timeNote: '单套 21 轮均值 ~30.15s / 轮，全程零撞锁',
+          opt: '按需开启「防频繁」',
+          optNote: '过滤插屏假等，余量 ≥ 16s 自动重启模拟器内 App',
+          life: '高频易降权',
+          lifeNote: '建议优先改为多开一机一号分摊次数',
+          tip: '仅重启外星仔 App',
+          tipNote: '不会关闭或重启 Windows 桌面端主程序'
+        }
+      };
+
+      document.getElementById('strategy-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        document.querySelectorAll('#strategy-tabs .seg-btn').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        const p = PLANS[btn.dataset.plan];
+        document.getElementById('st-time').textContent = p.time;
+        document.getElementById('st-time-note').textContent = p.timeNote;
+        document.getElementById('st-opt').textContent = p.opt;
+        document.getElementById('st-opt-note').textContent = p.optNote;
+        document.getElementById('st-life').textContent = p.life;
+        document.getElementById('st-life-note').textContent = p.lifeNote;
+        document.getElementById('st-tip').textContent = p.tip;
+        document.getElementById('st-tip-note').textContent = p.tipNote;
+      });
+
+      // CLI / Verify Command Tabs & Copy
+      const CMDS = {
+        cli: `pip install -r requirements.txt\npython app/app.py\npython -m alienbooster.cli --selfcheck\npython -m alienbooster.cli --rounds 21`,
+        verify: `Get-FileHash .\\AlienBooster-Windows-x64.zip -Algorithm SHA256\npython tools/build_exe.py\nAlienBooster.exe --verify-capture-and-cleanup verify_report.json`
+      };
+      const cmdBox = document.getElementById('cmd-box');
+      document.getElementById('cmd-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        document.querySelectorAll('#cmd-tabs .seg-btn').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        cmdBox.textContent = CMDS[btn.dataset.cmd];
+      });
+
+      async function copyText(text, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(label);
+        } catch {
+          showToast('复制失败，请手动选中复制');
+        }
+      }
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copy, 'SHA-256 校验值已复制'));
+      });
+      document.getElementById('btn-copy-cmd').addEventListener('click', () => {
+        copyText(cmdBox.textContent, '命令已复制到剪贴板');
+      });
+
+      if (new URLSearchParams(location.search).get('theme') === 'obsidian') {
+        themeToggle.click();
+      }
+    })();
+  </script>
+</body>
+</html>

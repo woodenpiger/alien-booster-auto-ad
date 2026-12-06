@@ -237,6 +237,146 @@ body {
   white-space: nowrap;
 }
 
+.port-bar {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--pill);
+  max-width: 310px;
+}
+
+.port-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.port-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.port-chip.is-placeholder {
+  cursor: default;
+}
+
+.port-chip:hover:not(.is-placeholder) {
+  color: var(--fg);
+}
+
+.port-chip[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+[data-lens="obsidian"] .port-chip[aria-pressed="true"] {
+  background: var(--obs-t3, #1a1e29);
+  color: #ffffff;
+}
+
+.port-ver {
+  font-size: 0.65rem;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.port-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 8px;
+  min-block-size: 24px;
+}
+
+.port-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 14px 2px 0;
+  max-width: 190px;
+  cursor: pointer;
+  outline: none;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 7px) 50%, calc(100% - 3px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+
+[data-lens="obsidian"] .port-select option {
+  background: #141822;
+  color: #f3f6ff;
+}
+
+.port-refresh-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 1px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  flex: none;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.port-refresh-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+
+.port-refresh-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.port-refresh-btn.is-spinning svg {
+  animation: port-spin 0.75s linear infinite;
+}
+
+@keyframes port-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.port-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--fg-muted) 42%, transparent);
+  flex: none;
+}
+
+.port-chip.is-online .port-dot,
+.port-select-wrap.is-online .port-dot {
+  background: var(--success);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--success) 22%, transparent);
+}
+
 .topbar .lens-toggle {
   display: inline-flex;
   align-items: center;

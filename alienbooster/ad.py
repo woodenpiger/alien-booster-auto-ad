@@ -72,6 +72,35 @@ class AdSession:
     )
     LOADING_BUSY_RE = re.compile(r"激励视频正在加载中")
     AD_REQ_SENT_RE = re.compile(r"开始加载激励视频")
+    BLANK_COUNTDOWN_RE = re.compile(
+        r"\d+\s*(?:秒|s\b)|\b\d{1,2}:\d{2}\b|奖励将于|观看.*领", re.IGNORECASE
+    )
+    BLANK_ERROR_WORDS = ("网页无法打开", "无法访问此网站", "net::ERR_", "加载失败", "页面出错", "证书错误")
+    BLANK_CONTENT_WORDS = ("下载", "立即", "查看", "详情", "跳过", "继续", "免费", "打开", "领取", "安装", "购买", "进入")
+    REWARD_EARNED_WORDS = ("已获得奖励", "已经获得奖励", "奖励已领取", "已领取奖励", "奖励已发放", "恭喜获得奖励")
+    REWARD_PENDING_WORDS = ("再看", "还需", "即可获得", "后获得", "后可领", "后领", "秒后")
+    BROWSER_PKG_TOKENS = (
+        "chrome",
+        "browser",
+        "chromium",
+        "ucmobile",
+        "quark",
+        "sogou",
+        "mtt",
+        "via",
+        "opera",
+        "firefox",
+        "edge",
+    )
+    SYSTEM_KEEP_PKGS = (
+        "android",
+        "com.android.systemui",
+        "com.android.launcher",
+        "com.android.launcher3",
+        "com.netease.mumu.launcher",
+        "com.android.permissioncontroller",
+        "com.android.packageinstaller",
+    )
 
     def __init__(self, dev: Device, cfg, log, logcat: LogcatReader, oracle: BalanceOracle,
                  stop_event=None, adb=None, flows: FlowMonitor | None = None):
@@ -88,6 +117,7 @@ class AdSession:
         self.last_wait_sec = 0
         self.last_loading_seen = False
         self.last_reward_req_sent = False
+        self.last_force_stopped_at: float = 0.0
 
     def _sleep(self, sec: float) -> bool:
         """可中断休眠：响应 stop_event，停止时立即返回 False。"""
@@ -105,6 +135,71 @@ class AdSession:
                 return True
             if self.stop.wait(min(0.2, left)):
                 return False
+
+    @classmethod
+    def _is_browser_pkg(cls, pkg: str) -> bool:
+        low = (pkg or "").strip().lower()
+        if not low or low in cls.SYSTEM_KEEP_PKGS or "launcher" in low:
+            return False
+        return any(tok in low for tok in cls.BROWSER_PKG_TOKENS)
+
+    def _escape_external_app(self, to_main: bool = False) -> str:
+        """从浏览器/微信中转页/外部应用或外星仔设置页快速切回广告或主页，避免死按 BACK 卡死。"""
+        self.dev.key(4)
+        if not self._sleep(0.35):
+            return self.dev.screen_state(use_cache=False)
+        st = self.dev.screen_state(use_cache=False)
+        if st == MAIN or (not to_main and st == AD):
+            return st
+
+        cur = self.dev.app_current()
+        pkg = (cur.get("package") or "").strip()
+
+        if pkg == self.cfg.app_package:
+            # 位于外星仔内部非广告页（如 PCSettingActivity）
+            if to_main and self.adb is not None:
+                try:
+                    self.adb.shell(
+                        "am", "start", "-n", self.cfg.main_activity,
+                        "--activity-clear-top", timeout=10,
+                    )
+                except Exception:
+                    self.dev.key(4)
+            else:
+                self.dev.key(4)
+            self._sleep(0.35)
+            return self.dev.screen_state(use_cache=False)
+
+        if self.adb is not None:
+            # 1) 若跳进了系统浏览器/Chrome（多标签重定向按 BACK 退不出），直接强停该浏览器立刻露回底层广告页
+            if self._is_browser_pkg(pkg):
+                try:
+                    self.adb.shell("am", "force-stop", pkg, timeout=8)
+                except Exception as e:
+                    self.log.debug(f"关闭外部浏览器({pkg})异常: {e!r}")
+                if not self._sleep(0.35):
+                    return self.dev.screen_state(use_cache=False)
+                st = self.dev.screen_state(use_cache=False)
+                if st == MAIN or (not to_main and st == AD):
+                    return st
+
+            # 2) 拉回外星仔：to_main=True 清栈回主页；观看广告中途则仅将外星仔任务栈唤回前台（保留底层广告）
+            try:
+                if to_main:
+                    self.adb.shell(
+                        "am", "start", "-n", self.cfg.main_activity,
+                        "--activity-clear-top", timeout=10,
+                    )
+                else:
+                    self.adb.shell(
+                        "monkey", "-p", self.cfg.app_package,
+                        "-c", "android.intent.category.LAUNCHER", "1",
+                        timeout=8,
+                    )
+            except Exception as e:
+                self.log.debug(f"唤回外星仔异常: {e!r}")
+            self._sleep(0.4)
+        return self.dev.screen_state(use_cache=False)
 
     def _scan_open_logcat(self, seq0: int) -> tuple[str, int]:
         """扫描点击后的新增 logcat，识别防频繁冷却 Toast、整轮加载失败与加载中状态。"""
@@ -157,13 +252,20 @@ class AdSession:
         self.last_wait_sec = 0
         self.last_loading_seen = False
         self.last_reward_req_sent = False
+        self.last_force_stopped_at = 0.0
         seq0 = pre_tap_seq if pre_tap_seq is not None else self.logcat.seq
         t0 = time.time()
         fallback = ""
         fallback_since: float | None = None
         loading_since: float | None = None
+        other_since: float | None = None
+        other_escapes = 0
         last_ui_check = 0.0
         not_loading_after_loading = 0
+        # 穿山甲 GroMore 聚合瀑布流（PC 激励位 103334281）总超时为 30000ms；
+        # 设为 32s：正常秒开（~2s）零影响，慢广告（15~28s）不被拦腰掐死，
+        # 且全源失败导致 App UI 假死转圈时刚好在底层 30s 自动解锁后再原地重试，避免无效补点撞锁。
+        loading_stuck_sec = 32.0
 
         while time.time() - t0 < timeout:
             if self.stop is not None and self.stop.is_set():
@@ -172,6 +274,7 @@ class AdSession:
             now = time.time()
             st = self.dev.screen_state(use_cache=False)
             if st in (AD, LANDING):
+                other_since = None
                 self._scan_open_logcat(seq0)
                 act = self.dev.activity_full()
                 if any(k in act for k in self.REWARDED_ACTIVITIES):
@@ -193,6 +296,25 @@ class AdSession:
             else:
                 fallback = ""
                 fallback_since = None
+                if st == OTHER:
+                    if other_since is None:
+                        other_since = now
+                    elif now - other_since >= 1.2:
+                        other_escapes += 1
+                        cur_pkg = (self.dev.app_current().get("package") or "").strip()
+                        self.log.info(
+                            f"  ⚠ 检测到跳转外部页面/浏览器（{cur_pkg or 'OTHER'}，第{other_escapes}次），自动切回外星仔"
+                        )
+                        st_after = self._escape_external_app(to_main=False)
+                        other_since = None
+                        if st_after in (AD, LANDING):
+                            continue
+                        if other_escapes >= 2 and st_after == OTHER:
+                            self._escape_external_app(to_main=True)
+                            self.last_open_reason = "external_jump"
+                            return False
+                else:
+                    other_since = None
                 sig, wait_s = self._scan_open_logcat(seq0)
                 if sig == "rate_limited":
                     self.last_open_reason = "rate_limited"
@@ -225,7 +347,8 @@ class AdSession:
                             self.last_loading_seen = True
                             loading_since = loading_since or now
                             not_loading_after_loading = 0
-                            if now - loading_since >= 25.0:
+                            stuck_for = now - loading_since
+                            if stuck_for >= loading_stuck_sec:
                                 self.last_open_reason = "loading_stuck"
                                 self.snapshot("loading_stuck")
                                 return False
@@ -297,6 +420,9 @@ class AdSession:
         last_priv_check = 0.0
         last_priv_dismiss = 0.0
         priv_dismisses = 0
+        last_blank_check = 0.0
+        blank_hits = 0
+        endcard_hits = 0
         instant_exit = bool(getattr(self.cfg.policy, "instant_exit", True))
         is_beizi = "BeiZi" in (self.last_activity or "")
         self.log.debug(f"开始观看：baseline={baseline}s，最长 {timeout:.0f}s")
@@ -378,12 +504,109 @@ class AdSession:
 
             st = self.dev.screen_state()
 
-            # 3) 广告中途跳落地页/下载页/外部应用 -> 关闭或 BACK，快速轮询回到 AD 即继续（不傻等 1.1s）
+            # 2.5) 非贝兹广告（如 Sigmob PortraitAdActivity）白屏/错误页卡死提前脱离 + 结束页自动触发关闭结算：
+            # 仅在前台仍处于 AD、已观看 >=26s 时每 5s 做一次控件检查（零额外 dump 开销）。
+            if st != AD:
+                blank_hits = 0
+                endcard_hits = 0
+            elif not is_beizi and elapsed >= 26.0 and time.time() - last_blank_check >= 5.0:
+                if self.oracle.available and baseline is not None:
+                    rb = self.oracle.query()
+                    if rb.ok and rb.remain is not None and rb.remain > baseline:
+                        el_now = time.time() - t0
+                        self.log.event("balance_up", elapsed=round(el_now, 2),
+                                       baseline=baseline, now=rb.remain)
+                        self.log.info(f"  余额上涨 {baseline} -> {rb.remain} @ {el_now:.1f}s")
+                        return True, rb.remain - baseline, "balance"
+                _bnodes = self.dev.dump(retry=0)
+                last_blank_check = time.time()
+                if self._is_blank_ad_ui(_bnodes):
+                    endcard_hits = 0
+                    blank_hits += 1
+                    if blank_hits >= 2:
+                        # dump 耗时期间可能刚好完成发奖，退出前复核所有权威信号
+                        if flows_active and self.flows is not None:
+                            rec2 = self.flows.scan(flow_start)
+                            if rec2 is not None:
+                                el_now = time.time() - t0
+                                self.log.event("reward_verify", elapsed=round(el_now, 2),
+                                               path=(rec2.get("path") or "")[:90])
+                                self.log.info(f"  ★ 抓包确认奖励校验 @ {el_now:.1f}s")
+                                return True, 0, "reward_verify"
+                        hit2 = self.logcat.wait_for(patterns, seq0, timeout=0.05, max_age=15)
+                        if hit2 is not None:
+                            el_now = time.time() - t0
+                            self.log.event("on_reward", elapsed=round(el_now, 2), raw=hit2.raw[:120])
+                            self.log.info(f"  ★ 回调确认 onReward @ {el_now:.1f}s")
+                            return True, 0, "onReward"
+                        if self.oracle.available and baseline is not None:
+                            rb2 = self.oracle.query()
+                            if rb2.ok and rb2.remain is not None and rb2.remain > baseline:
+                                el_now = time.time() - t0
+                                self.log.event("balance_up", elapsed=round(el_now, 2),
+                                               baseline=baseline, now=rb2.remain)
+                                self.log.info(f"  余额上涨 {baseline} -> {rb2.remain} @ {el_now:.1f}s")
+                                return True, rb2.remain - baseline, "balance"
+                        el_now = time.time() - t0
+                        self.snapshot("blank_ad", {"elapsed": round(el_now, 1), "activity": self.last_activity})
+                        self.log.info(f"  ⚠ 检测到广告页白屏卡死（@ {el_now:.1f}s），提前退出重试")
+                        self.log.event("ad_blank_stuck", elapsed=round(el_now, 2), activity=self.last_activity)
+                        return False, 0, "ad_blank_stuck"
+                else:
+                    blank_hits = 0
+                    # Sigmob 等无 reward_video/reward 渠道：检测到「已获得奖励」或 36s+ 无倒计时结束页（连续 2 次确认）
+                    # 提前走 close() 点击真实关闭按钮触发结算上报，避免白等满 110s 超时
+                    earned_ui = self._has_reward_earned_ui(_bnodes)
+                    endcard_ui = (not earned_ui) and elapsed >= 36.0 and self._is_finished_endcard_ui(_bnodes)
+                    if earned_ui:
+                        endcard_hits = 2
+                    elif endcard_ui:
+                        endcard_hits += 1
+                    else:
+                        endcard_hits = 0
+                    if endcard_hits >= 2:
+                        if flows_active and self.flows is not None:
+                            rec3 = self.flows.scan(flow_start)
+                            if rec3 is not None:
+                                el_now = time.time() - t0
+                                self.log.event("reward_verify", elapsed=round(el_now, 2),
+                                               path=(rec3.get("path") or "")[:90])
+                                self.log.info(f"  ★ 抓包确认奖励校验 @ {el_now:.1f}s")
+                                return True, 0, "reward_verify"
+                        hit3 = self.logcat.wait_for(patterns, seq0, timeout=0.05, max_age=15)
+                        if hit3 is not None:
+                            el_now = time.time() - t0
+                            self.log.event("on_reward", elapsed=round(el_now, 2), raw=hit3.raw[:120])
+                            self.log.info(f"  ★ 回调确认 onReward @ {el_now:.1f}s")
+                            return True, 0, "onReward"
+                        if self.oracle.available and baseline is not None:
+                            rb3 = self.oracle.query()
+                            if rb3.ok and rb3.remain is not None and rb3.remain > baseline:
+                                el_now = time.time() - t0
+                                self.log.event("balance_up", elapsed=round(el_now, 2),
+                                               baseline=baseline, now=rb3.remain)
+                                self.log.info(f"  余额上涨 {baseline} -> {rb3.remain} @ {el_now:.1f}s")
+                                return True, rb3.remain - baseline, "balance"
+                        el_now = time.time() - t0
+                        tag_msg = "检测到广告页「已获得奖励」" if earned_ui else "广告播放完毕停留在结束页"
+                        self.log.info(f"  ★ {tag_msg}（@ {el_now:.1f}s），执行关闭触发结算")
+                        self.log.event("ad_endcard_ready", elapsed=round(el_now, 2),
+                                       earned_ui=earned_ui, activity=self.last_activity)
+                        return False, 0, "ad_endcard_ready"
+
+            # 3) 广告中途跳落地页/下载页/外部浏览器 -> 快速关闭/强停浏览器切回广告（不再对着浏览器死按 BACK）
             if st in (LANDING, DOWNLOAD, OTHER):
                 ad_stable_since = None
                 consec_detours += 1
                 total_detours += 1
                 if consec_detours <= 5 and total_detours <= 10:
+                    if st == OTHER:
+                        cur_pkg = (self.dev.app_current().get("package") or "").strip()
+                        self.log.info(
+                            f"  ⚠ 广告中途跳转外部应用/浏览器（{cur_pkg or 'OTHER'}，第{total_detours}次），自动切回广告"
+                        )
+                        self._escape_external_app(to_main=False)
+                        continue
                     self.log.debug(
                         f"中途跳转 {st} -> 返回广告（连续{consec_detours}/累计{total_detours}）"
                     )
@@ -440,6 +663,58 @@ class AdSession:
         "beizi_reward_video_quit_dialog_close_ad_tv",  # 挽留弹窗关闭广告 -> p() -> o() -> h() -> c()
         "beizi_reward_video_ad_get_rewards_close_tv",  # 领奖弹窗关闭
     )
+
+    def _is_blank_ad_ui(self, nodes) -> bool:
+        """判定广告页是否卡在纯白 WebView（过滤系统状态栏噪声，避开纯数字倒计时）。"""
+        if not nodes:
+            return False
+        app_nodes = [n for n in nodes if not ui._is_system_noise(n)]
+        labels = [n.label.replace("\n", "").strip() for n in app_nodes if (n.label or "").strip()]
+        joined = " ".join(labels)
+        if self.BLANK_COUNTDOWN_RE.search(joined) or any(re.fullmatch(r"\d{1,2}", t) for t in labels):
+            return False
+        if any(err in joined for err in self.BLANK_ERROR_WORDS):
+            return True
+        if len(labels) <= 4:
+            has_shell = any(
+                ("反馈" in t or "关闭" in t or "×" in t or t.lower() == "x")
+                for t in labels
+            ) or any(
+                n.rid.endswith(cid) or "close" in n.rid.lower() or "feedback" in n.rid.lower()
+                for n in app_nodes for cid in self.CLOSE_IDS
+            )
+            has_body = any(w in joined for w in self.BLANK_CONTENT_WORDS)
+            if has_shell and not has_body:
+                return True
+        return False
+
+    def _has_active_countdown_ui(self, nodes) -> bool:
+        if not nodes:
+            return False
+        app_nodes = [n for n in nodes if not ui._is_system_noise(n)]
+        labels = [n.label.replace("\n", "").strip() for n in app_nodes if (n.label or "").strip()]
+        joined = " ".join(labels)
+        if self.BLANK_COUNTDOWN_RE.search(joined):
+            return True
+        if any(re.fullmatch(r"\d{1,2}", t) for t in labels):
+            return True
+        if any(w in joined for w in self.REWARD_PENDING_WORDS):
+            return True
+        return False
+
+    def _has_reward_earned_ui(self, nodes) -> bool:
+        """检测 Sigmob 等渠道已出现明确的「已获得奖励」提示且已无倒计时。"""
+        if not nodes or self._has_active_countdown_ui(nodes):
+            return False
+        app_nodes = [n for n in nodes if not ui._is_system_noise(n)]
+        joined = " ".join(n.label.replace("\n", "").strip() for n in app_nodes if (n.label or "").strip())
+        return any(w in joined for w in self.REWARD_EARNED_WORDS)
+
+    def _is_finished_endcard_ui(self, nodes) -> bool:
+        """检测非贝兹广告已无任何倒计时且右上角出现可点关闭按钮（静默结束页）。"""
+        if not nodes or self._has_active_countdown_ui(nodes):
+            return False
+        return self._find_close_button(nodes) is not None
 
     def _find_privilege_cancel(self, nodes):
         """仅匹配「浏览5秒 提前领奖」拦截弹窗的取消按钮（继续播放广告，不点提前领奖）。"""
@@ -614,6 +889,7 @@ class AdSession:
         attempts = self.cfg.policy.close_attempts
         history = []
         banned = set()
+        click_counts: dict[tuple[int, int], int] = {}
         download_hits = 0
 
         for i in range(attempts):
@@ -625,10 +901,20 @@ class AdSession:
             if st == MAIN:
                 return True
 
-            # ---------- 下载页 / 落地页 / 未知页 ----------
+            # ---------- 下载页 / 落地页 / 外部浏览器 ----------
             if st in (LANDING, DOWNLOAD, OTHER):
-                if st in (LANDING, DOWNLOAD):
-                    download_hits += 1
+                download_hits += 1
+                if st == OTHER:
+                    self.log.debug(f"关闭{i+1}: 跳至外部页/浏览器 -> 切回")
+                    st_esc = self._escape_external_app(to_main=False)
+                    if st_esc == MAIN:
+                        return True
+                    history.append(st)
+                    if download_hits >= 2 or st_esc == OTHER:
+                        self.snapshot("external_close_loop", {"download_hits": download_hits, "state": st_esc})
+                        self.log.info("  关闭时跳外部浏览器 -> 快速回主页")
+                        return self.fast_return()
+                    continue
                 nodes = self.dev.dump(retry=0)
                 db = self._find_download_close(nodes)
                 if db:
@@ -661,6 +947,7 @@ class AdSession:
                 if btn:
                     pkey = (round(btn[0] / 20), round(btn[1] / 20))
                     if pkey not in banned:
+                        click_counts[pkey] = click_counts.get(pkey, 0) + 1
                         self.log.debug(f"关闭{i+1}: 点关闭广告({btn[0]},{btn[1]})")
                         self.dev.click(btn[0], btn[1])
                         if not self._sleep(0.45):
@@ -668,9 +955,15 @@ class AdSession:
                         st_after = self.dev.screen_state(use_cache=False)
                         if st_after == MAIN:
                             return True
-                        if st_after in (LANDING, DOWNLOAD):
+                        if st_after in (LANDING, DOWNLOAD, OTHER):
                             banned.add(pkey)
-                            self.log.debug(f"  点位{pkey} 跳下载页 -> 拉黑")
+                            self.log.debug(f"  点位{pkey} 跳{st_after} -> 拉黑")
+                            if st_after == OTHER:
+                                if self._escape_external_app(to_main=False) == MAIN:
+                                    return True
+                        elif click_counts[pkey] >= 2:
+                            banned.add(pkey)
+                            self.log.debug(f"  点位{pkey} 连点2次无效 -> 拉黑")
                         continue
                 # 按钮被拉黑或不存在 -> 直接快速回主页（别在 WebView 上乱点）
                 self.log.info("  关闭按钮不可用 -> 快速回主页")
@@ -709,8 +1002,16 @@ class AdSession:
             self.adb.shell("am", "force-stop", self.cfg.app_package, timeout=20)
             if not self._sleep(1.2):
                 return
-            self.adb.shell("am", "start", "-n", self.cfg.main_activity, timeout=20)
-            self._sleep(4.0)
+            launch_act = getattr(self.cfg, "launch_activity", "") or self.cfg.main_activity
+            self.last_force_stopped_at = time.time()
+            try:
+                self.adb.shell("am", "start", "-n", launch_act, timeout=20)
+            except Exception:
+                if launch_act != self.cfg.main_activity:
+                    self.adb.shell("am", "start", "-n", self.cfg.main_activity, timeout=20)
+                else:
+                    raise
+            self._sleep(4.5)
         except Exception as e:
             self.log.debug(f"强杀失败: {e!r}")
 
@@ -718,19 +1019,22 @@ class AdSession:
         """到账后最快回主页：直接把 MainActivity 拉回前台并清掉其上的广告 Activity。
 
         奖励已由服务端记账（或校验已提交），广告页关不关都不影响收益，
-        短轮询确认回到 MainActivity 即返回（约 0.3s，比固定休眠快 0.6s）。
+        短轮询确认回到 MainActivity 即返回（约 0.3s，避免任何误杀冷重启）。
         """
         try:
             self.adb.shell("am", "start", "-n", self.cfg.main_activity,
                            "--activity-clear-top", timeout=15)
             if not self._sleep(0.22):
                 return False
-            deadline = time.time() + 1.4
+            deadline = time.time() + 2.5
             while time.time() < deadline:
                 if self.dev.screen_state(use_cache=False) == MAIN:
                     return True
-                if not self._sleep(0.12):
+                if not self._sleep(0.15):
                     return False
+            # 强杀前最后复核一次，绝不误杀已回到主页的 App
+            if self.dev.screen_state(use_cache=False) == MAIN:
+                return True
             # 兜底：强杀重启
             self._force_stop()
             return self.dev.screen_state(use_cache=False) == MAIN
@@ -789,8 +1093,13 @@ class AdSession:
         if not rewarded:
             if reason == "stopped":
                 return res
-            # 没到账也要把广告关掉，避免卡死
-            res.closed = self.close(time.time() + self.cfg.timeouts.close)
+            # 白屏卡死优先 fast_return 秒退回主页；结束页就绪走短窗口关闭点击触发结算；其他走标准关闭
+            if reason == "ad_blank_stuck":
+                res.closed = self.fast_return() or self.close(time.time() + 12)
+            elif reason == "ad_endcard_ready":
+                res.closed = self.close(time.time() + 18) or self.fast_return()
+            else:
+                res.closed = self.close(time.time() + self.cfg.timeouts.close)
             return res
 
         # 到账 → 走快速回主页通道，不再逐层点挽留弹窗

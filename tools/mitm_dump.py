@@ -97,7 +97,7 @@ def response(flow: http.HTTPFlow):
 
 def tls_failed_client(data: tls.TlsData):
     sni = (data.client_conn.sni or "").lower()
-    if "et-api.com" in sni or "pangolin" in sni:
+    if "et-api.com" in sni or "pangolin" in sni or "csjplatform" in sni:
         _write_rec(
             {
                 "ts": time.time(),

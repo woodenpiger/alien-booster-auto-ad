@@ -16,15 +16,126 @@ from pathlib import Path
 from typing import Any
 
 
-def resolve_adb_path(configured: str = "") -> str:
-    """跨电脑自动解析可用 adb.exe：配置路径 -> MuMu 常见路径/注册表 -> PATH -> adbutils 内置。"""
-    if configured:
-        p = Path(configured)
-        if p.is_file():
-            return str(p)
+def is_auto_serial(serial: str | None) -> bool:
+    """判断 ADB 序列号是否为自动发现模式。"""
+    return (serial or "").strip().lower() in ("", "auto", "自动", "自动识别")
 
-    # 1) 搜索 Windows 注册表中的 MuMu 安装目录
-    reg_dirs: list[Path] = []
+
+def normalize_serial(raw: str | None) -> str:
+    """规范化用户输入的 ADB 序列号：留空/auto 归一为 'auto'，纯端口号补全为 127.0.0.1:<port>。"""
+    s = (raw or "").strip()
+    if is_auto_serial(s):
+        return "auto"
+    if s.isdigit():
+        return f"127.0.0.1:{s}"
+    return s
+
+
+def find_running_mumu_dirs() -> list[Path]:
+    """通过 Windows 进程镜像路径反推运行中的 MuMu 安装目录（~5ms，不弹黑框，支持任意盘符）。"""
+    dirs: list[Path] = []
+    if sys.platform != "win32":
+        return dirs
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        TH32CS_SNAPPROCESS = 0x00000002
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
+
+        class _PROCESSENTRY32W(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD),
+                ("cntUsage", wintypes.DWORD),
+                ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.c_void_p),
+                ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD),
+                ("th32ParentProcessID", wintypes.DWORD),
+                ("pcPriClassBase", wintypes.LONG),
+                ("dwFlags", wintypes.DWORD),
+                ("szExeFile", wintypes.WCHAR * 260),
+            ]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k32.Process32FirstW.restype = wintypes.BOOL
+        k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k32.Process32NextW.restype = wintypes.BOOL
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)
+        ]
+        k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        k32.CloseHandle.restype = wintypes.BOOL
+
+        targets = {
+            "mumunxmain.exe",
+            "mumunxdevice.exe",
+            "mumuplayer.exe",
+            "mumumanager.exe",
+            "mumuvmmheadless.exe",
+            "nemuplayer.exe",
+        }
+        seen: set[str] = set()
+        snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        if snap == INVALID_HANDLE_VALUE:
+            return dirs
+        try:
+            pe = _PROCESSENTRY32W()
+            pe.dwSize = ctypes.sizeof(pe)
+            ok = k32.Process32FirstW(snap, ctypes.byref(pe))
+            while ok:
+                if pe.szExeFile.lower() in targets:
+                    h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pe.th32ProcessID)
+                    if h:
+                        try:
+                            buf = ctypes.create_unicode_buffer(1024)
+                            sz = wintypes.DWORD(len(buf))
+                            if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
+                                exe_p = Path(buf.value)
+                                # 例：...\MuMu\nx_main\MuMuNxMain.exe 或 ...\MuMu\nx_device\15.0\shell\MuMuNxDevice.exe
+                                cands = [exe_p.parent]
+                                for ancestor in exe_p.parents[:4]:
+                                    cands.append(ancestor)
+                                for c in cands:
+                                    key = str(c).lower()
+                                    if key not in seen:
+                                        seen.add(key)
+                                        dirs.append(c)
+                        finally:
+                            k32.CloseHandle(h)
+                ok = k32.Process32NextW(snap, ctypes.byref(pe))
+        finally:
+            k32.CloseHandle(snap)
+    except Exception:
+        pass
+    return dirs
+
+
+def _iter_mumu_install_dirs() -> list[Path]:
+    """收集运行中进程、Windows 注册表与常见盘符的 MuMu 候选根目录。"""
+    dirs: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Path) -> None:
+        try:
+            rp = p.resolve()
+        except Exception:
+            rp = p
+        key = str(rp).lower()
+        if key not in seen:
+            seen.add(key)
+            dirs.append(rp)
+
+    for p in find_running_mumu_dirs():
+        _add(p)
+
     if sys.platform == "win32":
         try:
             import winreg
@@ -51,7 +162,7 @@ def resolve_adb_path(configured: str = "") -> str:
                                     if isinstance(val, str) and val.strip():
                                         raw = val.strip().strip('"').split(",")[0]
                                         rp = Path(raw)
-                                        reg_dirs.append(rp if rp.is_dir() else rp.parent)
+                                        _add(rp if rp.is_dir() else rp.parent)
                                 except FileNotFoundError:
                                     continue
                     except OSError:
@@ -59,36 +170,73 @@ def resolve_adb_path(configured: str = "") -> str:
         except Exception:
             pass
 
-    for base in reg_dirs:
-        for rel in ("nx_main/adb.exe", "shell/adb.exe", "adb.exe", "../nx_main/adb.exe", "../shell/adb.exe"):
-            cand = (base / rel).resolve()
-            if cand.is_file():
-                return str(cand)
-
-    # 2) 搜索常见盘符的 MuMu / 模拟器安装目录
-    rel_paths = (
-        "Program Files/Netease/MuMu/nx_main/adb.exe",
-        "Program Files/Netease/MuMuPlayer-12.0/shell/adb.exe",
-        "Program Files/Netease/MuMuPlayerGlobal-12.0/shell/adb.exe",
-        "Program Files (x86)/Netease/MuMu/nx_main/adb.exe",
-        "Program Files (x86)/Netease/MuMuPlayer-12.0/shell/adb.exe",
-        "Netease/MuMu/nx_main/adb.exe",
-        "Netease/MuMuPlayer-12.0/shell/adb.exe",
-        "MuMu/nx_main/adb.exe",
-        "MuMuPlayer-12.0/shell/adb.exe",
+    rel_bases = (
+        "Program Files/Netease/MuMu",
+        "Program Files/Netease/MuMuPlayer-12.0",
+        "Program Files/Netease/MuMuPlayerGlobal-12.0",
+        "Program Files (x86)/Netease/MuMu",
+        "Program Files (x86)/Netease/MuMuPlayer-12.0",
+        "Netease/MuMu",
+        "Netease/MuMuPlayer-12.0",
+        "MuMu",
+        "MuMuPlayer-12.0",
     )
-    for drive in ("C:", "D:", "E:", "F:"):
-        for rel in rel_paths:
+    for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
+        if not Path(f"{drive}/").exists():
+            continue
+        for rel in rel_bases:
             cand = Path(f"{drive}/{rel}")
+            if cand.is_dir():
+                _add(cand)
+    return dirs
+
+
+def resolve_mumu_manager_path(adb_path: str = "") -> str:
+    """自动定位本机 MuMuManager.exe：adb 同目录 -> 运行进程 -> 注册表 -> 常见盘符。"""
+    bases: list[Path] = []
+    if adb_path:
+        ap = Path(adb_path)
+        bases.extend([ap.parent, ap.parent.parent])
+    bases.extend(_iter_mumu_install_dirs())
+    seen: set[str] = set()
+    for base in bases:
+        for rel in ("MuMuManager.exe", "nx_main/MuMuManager.exe", "shell/MuMuManager.exe",
+                    "../nx_main/MuMuManager.exe", "../shell/MuMuManager.exe"):
+            try:
+                cand = (base / rel).resolve()
+            except Exception:
+                continue
+            key = str(cand).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            if cand.is_file():
+                return str(cand)
+    return ""
+
+
+def resolve_adb_path(configured: str = "") -> str:
+    """跨电脑自动解析可用 adb.exe：配置路径 -> 运行中 MuMu 进程 -> 注册表/常见盘符 -> PATH -> adbutils 内置。"""
+    if configured:
+        p = Path(configured)
+        if p.is_file():
+            return str(p)
+
+    for base in _iter_mumu_install_dirs():
+        for rel in ("nx_main/adb.exe", "shell/adb.exe", "adb.exe", "../nx_main/adb.exe", "../shell/adb.exe"):
+            try:
+                cand = (base / rel).resolve()
+            except Exception:
+                continue
             if cand.is_file():
                 return str(cand)
 
-    # 3) 检查系统 PATH
+    # 检查系统 PATH
     in_path = shutil.which("adb")
     if in_path and Path(in_path).is_file():
         return str(Path(in_path))
 
-    # 4) 最终兜底：随 EXE 打包的 adbutils 内置 adb.exe
+    # 最终兜底：随 EXE 打包的 adbutils 内置 adb.exe
     try:
         import adbutils
 
@@ -129,7 +277,7 @@ class Policy:
     no_progress_rounds_stop: int = 5
     tap_jitter_px: int = 18
     instant_exit: bool = True       # 关掉则退回"只等 onReward，不提前探测"
-    auto_clean_logs: bool = True    # 每次运行结束后自动清理运行日志、抓包日志与截图
+    auto_clean_logs: bool = False   # 默认保留运行与抓包日志至 logs/ 文件夹（开启 true 则刷完自动删除）
     rate_limit_opt: bool = False    # 每日50次后防频繁优化开关（用的时候打开）
     dry_run: bool = False
     verbose: bool = False
@@ -146,8 +294,10 @@ class Coords:
 @dataclass
 class Config:
     adb_path: str = ""
-    adb_serial: str = "127.0.0.1:16384"
+    adb_serial: str = "auto"
+    adb_serials: list[str] = field(default_factory=list)
     app_package: str = "com.etalien.booster"
+    launch_activity: str = "com.etalien.booster/.ui.SplashActivity"
     main_activity: str = "com.etalien.booster/.ui.MainActivity"
     ad_activity_markers: list[str] = field(
         default_factory=lambda: ["BeiZiNewRewardVideoActivity", "BeiZiLandingPageActivity",
@@ -253,8 +403,9 @@ class Config:
             errs.append("adb_path 为空且未自动找到可用 adb.exe")
         elif not Path(self.adb_path).exists():
             errs.append(f"adb_path 不存在: {self.adb_path}")
+        self.adb_serial = normalize_serial(self.adb_serial)
         if not self.adb_serial:
-            errs.append("adb_serial 为空")
+            self.adb_serial = "auto"
         if self.policy.rounds < 1:
             errs.append("policy.rounds 必须 >= 1")
         if self.policy.round_gap_min < 0 or self.policy.round_gap_max < self.policy.round_gap_min:
