@@ -5,6 +5,7 @@
 **Windows 免安装便携版 · 液态玻璃双主题 · 四层多开自动发现 · 白名单抓包真值闭环**
 
 [![Release](https://img.shields.io/badge/Release-v1.0.0--beta.2-0066CC?style=flat-square)](https://github.com/woodenpiger/alien-booster-auto-ad/releases)
+[![Web Page](https://img.shields.io/badge/Web%20Docs-在线交互页-5B4CE2?style=flat-square)](https://woodenpiger.github.io/alien-booster-auto-ad/)
 [![Engine](https://img.shields.io/badge/Engine-v3.0.0-2b84e8?style=flat-square)](#核心升级)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square)](#快速开始)
 [![Android](https://img.shields.io/badge/Android-7--15%20%7C%20MuMu%2012-18794E?style=flat-square)](#快速开始)
@@ -12,7 +13,7 @@
 面向 **外星仔加速器**（`com.etalien.booster`）的 Windows 全自动刷时长桌面工具。<br/>
 自动完成每日 **3 阶段 21 轮** 激励任务，稳定领取 **360 分钟（6 小时）** 可暂停加速时长。
 
-[交互式介绍页](./docs/index.html) · [快速开始](#快速开始) · [界面预览](#界面预览) · [限流与防风控](#限流与防风控指南) · [发行校验](#发行包校验)
+[在线交互式介绍页](https://woodenpiger.github.io/alien-booster-auto-ad/) · [快速开始](#快速开始) · [界面预览](#界面预览) · [限流与防风控](#限流与防风控指南) · [发行校验](#发行包校验)
 
 <br/>
 
