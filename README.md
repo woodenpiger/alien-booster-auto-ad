@@ -7,13 +7,13 @@
 [![Release](https://img.shields.io/badge/Release-v1.0.0--beta.2-0066CC?style=flat-square)](https://github.com/woodenpiger/alien-booster-auto-ad/releases)
 [![Web Page](https://img.shields.io/badge/Web%20Docs-在线交互页-5B4CE2?style=flat-square)](https://woodenpiger.github.io/alien-booster-auto-ad/)
 [![Engine](https://img.shields.io/badge/Engine-v3.0.0-2b84e8?style=flat-square)](#核心升级)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square)](#快速开始)
-[![Android](https://img.shields.io/badge/Android-7--15%20%7C%20MuMu%2012-18794E?style=flat-square)](#快速开始)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square)](#详细使用教程)
+[![Android](https://img.shields.io/badge/Android-7--15%20%7C%20MuMu%2012-18794E?style=flat-square)](#详细使用教程)
 
 面向 **外星仔加速器**（`com.etalien.booster`）的 Windows 全自动刷时长桌面工具。<br/>
 自动完成每日 **3 阶段 21 轮** 激励任务，稳定领取 **360 分钟（6 小时）** 可暂停加速时长。
 
-[在线交互式介绍页](https://woodenpiger.github.io/alien-booster-auto-ad/) · [快速开始](#快速开始) · [界面预览](#界面预览) · [限流与防风控](#限流与防风控指南) · [发行校验](#发行包校验)
+[在线交互式介绍页](https://woodenpiger.github.io/alien-booster-auto-ad/) · [详细使用教程](#详细使用教程) · [界面预览](#界面预览) · [限流与防风控](#限流与防风控指南) · [发行校验](#发行包校验)
 
 <br/>
 
@@ -73,12 +73,34 @@
 
 ---
 
-## 快速开始
+## 详细使用教程
 
-1. 前往 [Releases](https://github.com/woodenpiger/alien-booster-auto-ad/releases) 下载 **`AlienBooster-Windows-x64.zip`** 并解压（零 Python 依赖）。
-2. 启动 MuMu 模拟器 12（建议开 Root；未开 Root 自动降级直连模式），打开并登录外星仔加速器停留在主页。
-3. 双击运行 **`AlienBooster.exe`**，程序自动发现端口并读出 UID 与可暂停时长。
-4. 点击 **「开始刷」** 即可自动刷满今日 `21/21`（日常保持「防频繁」关闭）。
+### 第 1 步 · 环境与模拟器准备
+1. **系统与模拟器**：Windows 10 / 11（64 位），推荐 **MuMu 模拟器 12**（支持 Android 12 / 15，同时兼容雷电 / 蓝叠 / 夜神 / 逍遥 / USB 真机）。
+2. **开启模拟器 Root（强烈推荐）**：在 MuMu 设置 → 性能 / 其他中开启 **Root 权限** 并重启模拟器，以启用 4 域白名单抓包早退与新号自动查额度（未开 Root 也可自动降级为「直连 + 主页真值 + `logcat`」模式运行）。
+3. **关闭梯子 / VPN**：刷取前请关闭全局代理或海外节点，防止国内广告联盟返回 0 填充。
+4. **停留主页**：打开模拟器内的「外星仔加速器」并登录账号，停留在能看到 **「看广告 领时长」** 按钮的主页。
+
+### 第 2 步 · 下载解压与多开端口识别
+1. 前往 [Releases](https://github.com/woodenpiger/alien-booster-auto-ad/releases) 下载 **`AlienBooster-Windows-x64.zip`** 并解压至任意目录（压缩包内含 `AlienBooster.exe`、`config.json`、`使用说明.txt`，**零 Python 依赖**）。
+2. 双击运行 **`AlienBooster.exe`**，程序默认通过 `adb_serial: "auto"` 自动扫描本机全部多开实例，并优先选中正在运行外星仔的那一台（若本机 `8080` 被其他软件占用，会自动切至 `18080–18099` 空闲端口）。
+3. 如果先开了工具、后开了新的多开模拟器，点软件顶栏端口胶囊旁的 **`↻ 刷新`** 即可扫描切换；如需手工指定，可在「环境预检与配置 → ADB 序列号」填入端口号（如 `16512`）或填 `auto` 切回自动识别。
+
+### 第 3 步 · 只读预检与新账号自动对齐
+1. *(可选)* 切到右侧 **「环境状态」→ 点击「运行预检」**，只读核验 `ADB 连接 / 前台页面 / 主页控件 / 余额接口` 4 项状态（**不消耗广告次数**）。
+2. **首次挂证与新号对齐**：新电脑首次开启抓包会在 `%LOCALAPPDATA%\AlienBooster\mitm-ca` 现场生成独立随机 CA 并挂载至系统信任区，随后自动冷重启一次外星仔使其加载证书；如当前 UID 尚无本地余额模板，会自动捕获并绑定该账号的额度接口（可点击主控制台 **「读设备」** 手动触发读取并存档）。
+
+### 第 4 步 · 点击「开始刷时长」与「防频繁」选择
+1. 确认主控制台顶部已读出账号 UID、可加速时长与三阶段进度（阶段一 `9×20m` + 阶段二 `3×30m` + 加油包 `9×10m` = **360 分钟**）。
+2. **「防频繁」开关建议**：单台模拟器每日刷 1~2 套（≤ 50 次/日）保持 **`防频繁：关`** 全速连刷（`~18–22s/轮`，不强杀 App）；仅当单机当日超过 50 次触发官方 30 秒拦截时再按需点亮 **`防频繁：开`**。
+3. 点击 **「开始刷时长」** 即可自动挂机，**仅以主页时长或 21 轮进度真实上涨计为成功**，刷满 `21/21` 自动停止。
+
+### 第 5 步 · 结束收尾与 `logs/` 日志清理
+- **自动恢复直连**：刷满、点击停止或关闭窗口时，程序**必定自动关闭抓包并清空模拟器 `http_proxy` 恢复直连上网**（若模拟器偶发断网，点「环境预检与配置 → **修复断网 / 清代理**」即可一键修复）。
+- **定期清理日志**：新版默认将运行与抓包日志保留至同目录 `logs/` 便于排错，支持 3 种清理方式：
+  1. 在 **「实时运行日志」** 页点 **`清理文件`** 一键清理，或点 **`打开目录`** 自行挑选删除；
+  2. 直接删除程序同目录 `logs/` 下的历史文件；
+  3. 在 **「环境预检与配置」** 中关闭 **`保留日志（logs 目录）`**（即 `policy.auto_clean_logs: true`）切回刷完自动删除。
 
 <details>
 <summary><b>常用配置项与开发者 CLI 命令</b></summary>

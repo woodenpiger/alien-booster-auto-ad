@@ -1072,6 +1072,128 @@
 
     .proof-item strong { color: var(--fg); }
 
+    /* ---------------- Interactive 5-Step Usage Tutorial ---------------- */
+    .guide-panel {
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .guide-steps-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px;
+      margin-bottom: 16px;
+    }
+
+    .guide-tab {
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+
+    .guide-tab:hover { color: var(--fg); }
+
+    .guide-tab[aria-selected="true"] {
+      background: var(--control-bg);
+      color: var(--fg);
+      box-shadow: inset 0 1px 0 var(--glass-rim), 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: 18px;
+      align-items: center;
+    }
+
+    .guide-pane[hidden] { display: none; }
+
+    .guide-kicker {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: var(--pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .guide-pane h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .guide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .guide-list li {
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: var(--well-bg);
+      font-size: 0.84rem;
+      color: var(--fg-muted);
+      line-height: 1.56;
+    }
+
+    .guide-list li strong {
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .guide-note {
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--fg);
+      font-size: 0.81rem;
+      line-height: 1.52;
+    }
+
+    .guide-shot-wrap {
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--well-bg);
+      box-shadow: 0 0 0 1px var(--glass-edge);
+    }
+
+    .guide-shot-wrap img {
+      width: 100%;
+      border-radius: 10px;
+      cursor: zoom-in;
+    }
+
+    .guide-shot-cap {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--fg-muted);
+      text-align: center;
+    }
+
+    .guide-nav-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
     /* ---------------- Quick Start & Download ---------------- */
     .steps-row {
       display: grid;
@@ -1273,7 +1395,8 @@
       .workbench,
       .dl-grid,
       .rl-cols,
-      .rl-rule-grid {
+      .rl-rule-grid,
+      .guide-grid {
         grid-template-columns: minmax(0, 1fr);
       }
       .strategy-grid,
@@ -1373,7 +1496,7 @@
           <nav class="nav-links" aria-label="页面导航">
             <a href="#features">核心升级</a>
             <a href="#strategy">限流与策略</a>
-            <a href="#quickstart">快速上手</a>
+            <a href="#quickstart">使用教程</a>
             <a href="#faq">排错问答</a>
           </nav>
 
@@ -1762,37 +1885,101 @@
         </div>
       </section>
 
-      <!-- Quick Start & Download Verification -->
+      <!-- Detailed Step-by-Step Usage Tutorial & Download Verification -->
       <section id="quickstart">
         <div class="wrap">
           <div class="sec-head">
             <div>
-              <h2 class="sec-title">四步上手与便携版校验</h2>
-              <p class="sec-sub">无需安装 Python；解压后双击运行，默认保留日志至 <code>logs/</code> 且退出自动还原直连。</p>
+              <h2 class="sec-title">详细使用教程（5 步从零开刷）</h2>
+              <p class="sec-sub">无需安装 Python 或任何抓包软件；按下方 5 步操作，即可完成首次配网、多开切端口、真值开刷与日志管理。</p>
             </div>
           </div>
 
-          <div class="steps-row">
-            <article class="step-card glass-card">
-              <span class="step-num">01</span>
-              <h3>解压便携包</h3>
-              <p>下载 <code>AlienBooster-Windows-x64.zip</code> 并解压至任意目录。</p>
-            </article>
-            <article class="step-card glass-card">
-              <span class="step-num">02</span>
-              <h3>打开外星仔主页</h3>
-              <p>启动 MuMu 12（建议开 Root），登录外星仔停留在领时长页。</p>
-            </article>
-            <article class="step-card glass-card">
-              <span class="step-num">03</span>
-              <h3>自动发现端口</h3>
-              <p>运行 <code>AlienBooster.exe</code>，自动识端口并读出 UID 与时长。</p>
-            </article>
-            <article class="step-card glass-card">
-              <span class="step-num">04</span>
-              <h3>点击开始刷</h3>
-              <p>自动刷满今日 21 轮（+6 小时），完成后自动恢复直连上网。</p>
-            </article>
+          <div class="guide-panel glass-panel">
+            <div class="guide-steps-bar glass-well" role="tablist" aria-label="使用教程步骤" id="guide-tabs">
+              <button type="button" class="guide-tab" role="tab" data-step="0" aria-selected="true">01 环境与开 Root</button>
+              <button type="button" class="guide-tab" role="tab" data-step="1" aria-selected="false">02 解压启动与切端口</button>
+              <button type="button" class="guide-tab" role="tab" data-step="2" aria-selected="false">03 预检与新号对齐</button>
+              <button type="button" class="guide-tab" role="tab" data-step="3" aria-selected="false">04 开刷与防频繁选择</button>
+              <button type="button" class="guide-tab" role="tab" data-step="4" aria-selected="false">05 结束收尾与清日志</button>
+            </div>
+
+            <div class="guide-grid">
+              <div>
+                <!-- Step 1 -->
+                <div class="guide-pane" data-guide-pane="0">
+                  <span class="guide-kicker">STEP 01 / 05</span>
+                  <h3>准备 MuMu 模拟器与网络环境</h3>
+                  <ul class="guide-list">
+                    <li><strong>1. 开启模拟器 Root（强烈推荐）：</strong>打开 MuMu 模拟器 12 → 设置 → 性能 / 其他 → 开启<strong>「Root 权限」</strong>并重启模拟器（用于自动挂载本机独立抓包 CA，开启毫秒早退与新号自动查额度）。</li>
+                    <li><strong>2. 打开外星仔主页：</strong>在模拟器内安装并登录「外星仔加速器」，停留在可以看到<strong>「看广告 领时长」</strong>按钮的主页。</li>
+                    <li><strong>3. 关闭系统代理 / 梯子：</strong>刷取前请关闭 VPN 或全局代理（海外 IP 会导致国内广告源 0 填充）。</li>
+                  </ul>
+                  <div class="guide-note">未开 Root 也能运行：程序会自动降级为「直连 + 主页真值 + <code>logcat</code>」模式完成基础刷取。</div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="guide-pane" data-guide-pane="1" hidden>
+                  <span class="guide-kicker">STEP 02 / 05</span>
+                  <h3>解压便携包、自动发现多开端口</h3>
+                  <ul class="guide-list">
+                    <li><strong>1. 解压即用：</strong>下载 <code>AlienBooster-Windows-x64.zip</code> 并解压到任意文件夹（含 <code>AlienBooster.exe</code>、<code>config.json</code>、<code>使用说明.txt</code>，零 Python 依赖）。</li>
+                    <li><strong>2. 自动识别模拟器端口：</strong>双击运行 <code>AlienBooster.exe</code>，默认 <code>adb_serial: "auto"</code> 会通过四层发现自动定位 MuMu 多开端口，并优先选中正在运行外星仔的在线实例。</li>
+                    <li><strong>3. 启动后新开模拟器：</strong>直接点顶栏端口胶囊右侧的<strong>「↻ 刷新」</strong>即可扫描并一键切换；如需手动指定，可在「环境预检与配置 → ADB 序列号」填端口号（如 <code>16512</code>）或填 <code>auto</code> 恢复自动发现。</li>
+                  </ul>
+                  <div class="guide-note">若本机 8080 端口已被其他代理软件占用，程序会自动切换至 <code>18080–18099</code> 空闲端口，互不干扰。</div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="guide-pane" data-guide-pane="2" hidden>
+                  <span class="guide-kicker">STEP 03 / 05</span>
+                  <h3>只读预检与首次挂证 / 新号对齐</h3>
+                  <ul class="guide-list">
+                    <li><strong>1. 一键环境预检（可选）：</strong>切换到右侧「环境状态」点击<strong>「运行预检」</strong>，只读核验 <code>ADB 连接 / 前台页面 / 主页控件 / 余额接口</code>，<strong>不消耗任何广告次数</strong>。</li>
+                    <li><strong>2. 首次本机随机 CA 挂载：</strong>新电脑首次开启抓包时，程序在 <code>%LOCALAPPDATA%\AlienBooster\mitm-ca</code> 现场生成本机随机 CA 并挂载至 Android 7–15 系统信任区，并自动冷启一次外星仔使其加载新证书。</li>
+                    <li><strong>3. 新账号自动对齐：</strong>点主控制台的<strong>「读设备」</strong>（或直接开刷），若该 UID 尚无本地余额模板，工具会自动重启一次模拟器内 App 捕获余额接口并与主页时长核验一致。</li>
+                  </ul>
+                  <div class="guide-note">提示：模拟器如偶发断网，只需在「环境预检与配置」点一下<strong>「修复断网 / 清代理」</strong>即可瞬间恢复直连。</div>
+                </div>
+
+                <!-- Step 4 -->
+                <div class="guide-pane" data-guide-pane="3" hidden>
+                  <span class="guide-kicker">STEP 04 / 05</span>
+                  <h3>点击「开始刷时长」与「防频繁」开关选择</h3>
+                  <ul class="guide-list">
+                    <li><strong>1. 核对账号与进度：</strong>确认主控制台已读出当前 UID、可加速时长及今日三阶段进度（阶段一 <code>9×20m</code> + 阶段二 <code>3×30m</code> + 加油包 <code>9×10m</code> = <strong>360 分钟</strong>）。</li>
+                    <li><strong>2. 正确选择「防频繁」开关：</strong>单台模拟器每日刷 1~2 套（≤ 50 次/日）请<strong>保持「防频繁：关」</strong>全速直刷（约 <code>18–22s/轮</code>，不强杀 App）；仅当单机当日超过 50 次出现「请 XX 秒后再试」时再热切换为「防频繁：开」。</li>
+                    <li><strong>3. 全自动真值闭环：</strong>点击<strong>「开始刷时长」</strong>后即可最小化挂机，只有主页时长或 21 轮进度真实上涨才会记为成功，满 21/21 自动停止。</li>
+                  </ul>
+                  <div class="guide-note">多账号切换：在「账号信息」页可给当前 UID 起备注名保存，下次切号可一键对照历史进度。</div>
+                </div>
+
+                <!-- Step 5 -->
+                <div class="guide-pane" data-guide-pane="4" hidden>
+                  <span class="guide-kicker">STEP 05 / 05</span>
+                  <h3>结束自动还原直连 &amp; <code>logs/</code> 日志管理</h3>
+                  <ul class="guide-list">
+                    <li><strong>1. 自动恢复直连上网：</strong>刷满 21/21、点击「停止」或直接关闭桌面窗口时，程序<strong>必定自动关闭内嵌抓包并清空模拟器 <code>http_proxy</code></strong>，不会遗留代理导致模拟器断网。</li>
+                    <li><strong>2. 日志默认保留至 <code>logs/</code>：</strong>新版默认保留 <code>run_*.log</code>、<code>events_*.jsonl</code> 与 <code>flows.jsonl</code> 便于复盘排查，请定期清理避免长期堆积。</li>
+                    <li><strong>3. 三种清理日志方式：</strong>① 在「实时运行日志」页点<strong>「清理文件」</strong>或<strong>「打开目录」</strong>挑选删除；② 手动删除同目录 <code>logs/</code> 文件；③ 在配置页关闭<strong>「保留日志（logs 目录）」</strong>切回刷完自动删除。</li>
+                  </ul>
+                  <div class="guide-note">换电脑使用无需迁移任何文件：直接拷贝便携压缩包解压即可，新电脑会自动生成专属本机 CA。</div>
+                </div>
+              </div>
+
+              <div class="guide-shot-wrap">
+                <img id="guide-shot-img" src="./assets/ui-control-light.png" alt="步骤对应最新界面示意图" />
+                <div class="guide-shot-cap" id="guide-shot-cap">Step 01 · 准备好 MuMu 12 外星仔主页并关闭代理，启动即见主控制台</div>
+              </div>
+            </div>
+
+            <div class="guide-nav-foot">
+              <span id="guide-foot-hint">当前第 1 / 5 步 · 点击图片可放大查看细节</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-glass btn-sm" id="btn-guide-prev" disabled>上一步</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-guide-next">下一步</button>
+              </div>
+            </div>
           </div>
 
           <div class="dl-grid" id="download">
@@ -2212,6 +2399,47 @@ python -m alienbooster.cli --rounds 21</div>
         document.getElementById('st-life-note').textContent = p.lifeNote;
         document.getElementById('st-tip').textContent = p.tip;
         document.getElementById('st-tip-note').textContent = p.tipNote;
+      });
+
+      // Interactive 5-Step Usage Tutorial
+      const GUIDE_SHOTS = [
+        { src: './assets/ui-control-light.png', cap: 'Step 01 · 准备好 MuMu 12 外星仔主页并关闭代理，启动即见主控制台' },
+        { src: './assets/ui-control-light.png', cap: 'Step 02 · 顶栏自动显示多开端口胶囊（如 16384 / 16416），点 ↻ 可随时扫描切换' },
+        { src: './assets/ui-system-config.png', cap: 'Step 03 · 「环境预检与配置」页支持四项只读预检、代理守卫与 auto 端口配置' },
+        { src: './assets/ui-control-obsidian.png', cap: 'Step 04 · 确认 UID 与三阶段进度后点击「开始刷时长」，日常保持「防频繁：关」' },
+        { src: './assets/ui-logs.png', cap: 'Step 05 · 「实时运行日志」页显示磁盘体积，支持「打开目录」与「清理文件」' }
+      ];
+      let guideStep = 0;
+      const guideTabs = Array.from(document.querySelectorAll('#guide-tabs .guide-tab'));
+      const guidePanes = Array.from(document.querySelectorAll('[data-guide-pane]'));
+      const guideImg = document.getElementById('guide-shot-img');
+      const guideCap = document.getElementById('guide-shot-cap');
+      const guideFoot = document.getElementById('guide-foot-hint');
+      const btnGuidePrev = document.getElementById('btn-guide-prev');
+      const btnGuideNext = document.getElementById('btn-guide-next');
+
+      function setGuideStep(idx) {
+        guideStep = Math.max(0, Math.min(GUIDE_SHOTS.length - 1, idx));
+        guideTabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === guideStep)));
+        guidePanes.forEach((p, i) => { p.hidden = i !== guideStep; });
+        guideImg.src = GUIDE_SHOTS[guideStep].src;
+        guideCap.textContent = GUIDE_SHOTS[guideStep].cap;
+        guideFoot.textContent = `当前第 ${guideStep + 1} / ${GUIDE_SHOTS.length} 步 · 点击右侧截图可放大查看细节`;
+        btnGuidePrev.disabled = guideStep === 0;
+        btnGuideNext.disabled = guideStep === GUIDE_SHOTS.length - 1;
+      }
+
+      document.getElementById('guide-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.guide-tab');
+        if (!btn) return;
+        setGuideStep(Number(btn.dataset.step));
+      });
+      btnGuidePrev.addEventListener('click', () => setGuideStep(guideStep - 1));
+      btnGuideNext.addEventListener('click', () => setGuideStep(guideStep + 1));
+      guideImg.addEventListener('click', () => {
+        lightboxImg.src = guideImg.src;
+        lightboxTitle.textContent = guideCap.textContent;
+        lightbox.showModal();
       });
 
       // CLI / Verify Command Tabs & Copy
