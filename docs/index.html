@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AlienBooster · 外星仔全自动刷时长助手 v1.0.0-beta.2</title>
-  <meta name="description" content="面向外星仔加速器的 Windows 免安装全自动刷时长助手：四层多开自动发现、4 域白名单抓包早退、主页真值闭环核验。" />
+  <meta name="description" content="面向外星仔加速器的 Windows 免安装全自动刷时长助手：MuMu 12 多开自动发现、4 域白名单抓包早退、Win10 白屏闪退自愈、主页真值闭环核验。" />
   <style>
     /* ==========================================================================
        AlienBooster Showcase — Liquid Glass (Light) & Obsidian (Dark) Dual Lens
@@ -30,6 +30,7 @@
       --warn: #9a5800;
       --warn-soft: rgba(154, 88, 0, 0.11);
       --danger: #c62828;
+      --danger-soft: rgba(198, 40, 40, 0.11);
 
       --line: rgba(20, 26, 40, 0.1);
       --line-strong: rgba(20, 26, 40, 0.18);
@@ -64,6 +65,7 @@
       --warn: #f5b963;
       --warn-soft: rgba(245, 185, 99, 0.14);
       --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
 
       --line: rgba(218, 228, 255, 0.09);
       --line-strong: rgba(218, 228, 255, 0.17);
@@ -889,6 +891,196 @@
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 24%, transparent);
     }
 
+    .rl-danger-banner {
+      padding: 12px 15px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1.55;
+      margin-bottom: 14px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent);
+    }
+
+    .badge-warn {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--pill);
+      background: var(--warn-soft);
+      color: var(--warn);
+      white-space: nowrap;
+    }
+
+    /* ---------------- Version Comparison Responsive Table ---------------- */
+    .compare-panel {
+      padding: 20px;
+      margin-top: 18px;
+      scroll-margin-top: 84px;
+    }
+
+    .compare-table-wrap {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 75vh);
+      border-radius: 14px;
+      background: var(--card-bg);
+      box-shadow: 0 0 0 1px var(--glass-edge);
+      container-type: inline-size;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.84rem;
+      line-height: 1.58;
+      --label-1: "对比维度";
+      --label-2: "第一版（BETA0.01）";
+      --label-3: "最新版（v1.0.0-beta.2）";
+    }
+
+    .compare-table caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .compare-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+    }
+
+    .compare-table thead th {
+      text-align: left;
+      padding: 12px 14px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--fg);
+      background: color-mix(in srgb, var(--bg) 82%, var(--control-bg));
+      border-bottom: 1px solid var(--line-strong);
+      white-space: nowrap;
+    }
+
+    .compare-table tbody th,
+    .compare-table tbody td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .compare-table tbody tr:last-child th,
+    .compare-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .compare-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      width: 19%;
+      min-width: 146px;
+      font-weight: 700;
+      color: var(--fg);
+      background: color-mix(in srgb, var(--bg) 72%, var(--control-bg));
+    }
+
+    .compare-table tbody td:nth-child(2) {
+      width: 36%;
+      color: var(--fg-muted);
+    }
+
+    .compare-table tbody td:nth-child(3) {
+      width: 45%;
+      color: var(--fg);
+    }
+
+    .compare-table tbody td strong {
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .compare-table code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--well-bg);
+    }
+
+    @container (width < 640px) {
+      .compare-table-wrap {
+        max-block-size: none;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .compare-table,
+      .compare-table thead,
+      .compare-table tbody,
+      .compare-table tr,
+      .compare-table th,
+      .compare-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .compare-table thead {
+        display: none;
+      }
+
+      .compare-table tbody tr {
+        margin-block-end: 12px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--card-bg);
+        box-shadow: inset 0 1px 0 var(--glass-rim), 0 0 0 1px var(--glass-edge);
+      }
+
+      .compare-table tbody tr:last-child {
+        margin-block-end: 0;
+      }
+
+      .compare-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        inset-inline-start: auto;
+        z-index: 2;
+        min-width: 0;
+        padding: 10px 13px;
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--bg) 78%, var(--control-bg));
+      }
+
+      .compare-table tbody td {
+        padding: 10px 13px;
+      }
+
+      .compare-table tbody td:nth-child(2)::before {
+        content: var(--label-2) "：";
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--fg-subtle);
+        margin-bottom: 3px;
+      }
+
+      .compare-table tbody td:nth-child(3)::before {
+        content: var(--label-3) "：";
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: 3px;
+      }
+    }
+
     .rl-cols {
       display: grid;
       grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
@@ -1495,6 +1687,7 @@
 
           <nav class="nav-links" aria-label="页面导航">
             <a href="#features">核心升级</a>
+            <a href="#compare">版本对比</a>
             <a href="#strategy">限流与策略</a>
             <a href="#quickstart">使用教程</a>
             <a href="#faq">排错问答</a>
@@ -1517,11 +1710,11 @@
           <div>
             <div class="hero-meta">
               <span class="status-dot" aria-hidden="true"></span>
-              <span>Windows x64 免安装 · 引擎 v3.0.0 · 兼容 Android 7–15</span>
+              <span>Windows x64 免安装 · 推荐 MuMu 12（Android 12 最稳）· Win10 白屏自愈</span>
             </div>
             <h1 class="hero-title">外星仔加速器<br />全自动刷时长助手</h1>
             <p class="hero-lead">
-              自动识别 MuMu 多开端口，通过 4 域白名单抓包早退与主页真值核验，每日 21 轮稳定领满 360 分钟可暂停时长。
+              自动识别 MuMu 12 多开端口，通过 4 域白名单抓包早退与主页真值核验，每日 21 轮稳定领满 360 分钟可暂停时长。
             </p>
             <div class="hero-cta">
               <a class="btn btn-primary btn-md" href="#download">下载 Windows 便携版</a>
@@ -1529,15 +1722,15 @@
             </div>
             <div class="hero-metrics">
               <div class="metric-cell glass-card">
-                <b class="num">6.5–7.5 min</b>
-                <span>Android 15 刷满 21 轮</span>
+                <b class="num">6.5–8.5 min</b>
+                <span>MuMu 12 刷满 21 轮</span>
               </div>
               <div class="metric-cell glass-card">
                 <b class="num">360 分钟</b>
                 <span>每日 3 阶段真值到账</span>
               </div>
               <div class="metric-cell glass-card">
-                <b class="num">44.11 MB</b>
+                <b class="num">44.12 MB</b>
                 <span>单文件零 Python 依赖</span>
               </div>
             </div>
@@ -1625,14 +1818,14 @@
                 <div class="port-list" id="port-list">
                   <button type="button" class="port-item is-active" data-port="127.0.0.1:16384">
                     <div>
-                      <div class="port-name">MuMu 12 · 实例 0（Android 15）</div>
+                      <div class="port-name">MuMu 12 · 多开 0（Android 12 · 推荐最稳）</div>
                       <div class="port-addr">127.0.0.1:16384 · 已自动合并 emulator-5554</div>
                     </div>
                     <span class="badge-ok">外星仔在线 · 已选</span>
                   </button>
                   <button type="button" class="port-item" data-port="127.0.0.1:16416">
                     <div>
-                      <div class="port-name">MuMu 12 · 多开 1（Android 12）</div>
+                      <div class="port-name">MuMu 12 · 多开 1（Android 12 / 15）</div>
                       <div class="port-addr">127.0.0.1:16416 · 已自动合并 7555 别名</div>
                     </div>
                     <span class="badge-muted">在线 · 可切换</span>
@@ -1691,6 +1884,7 @@
                   <button type="button" class="chip-btn" data-sc="white" aria-pressed="false">广告纯白屏</button>
                   <button type="button" class="chip-btn" data-sc="hijack" aria-pressed="false">误跳外部浏览器</button>
                   <button type="button" class="chip-btn" data-sc="sigmob" aria-pressed="false">Sigmob 结束页</button>
+                  <button type="button" class="chip-btn" data-sc="webview2" aria-pressed="false">Win10 白屏闪退自愈</button>
                 </div>
                 <div class="scenario-card" id="scenario-output">
                   <b>32 秒完整等待 · 0 误杀</b>
@@ -1733,6 +1927,62 @@
               </div>
             </div>
           </div>
+
+          <!-- New vs v1 (BETA0.01) Responsive Comparison Table -->
+          <div class="compare-panel glass-panel" id="compare">
+            <div class="rl-head">
+              <div>
+                <h3>📊 新版 vs 第一版（<code>BETA0.01</code>）核心升级对比</h3>
+                <p class="sec-sub">相比首个公开版本，聚焦跨电脑启动稳定性、防白屏、防风控与多开体验。</p>
+              </div>
+              <span class="badge-ok">现行发行版 v1.0.0-beta.2</span>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="compare-table-caption" class="compare-table-wrap">
+              <table class="compare-table">
+                <caption id="compare-table-caption">AlienBooster 新版与第一版（BETA0.01）功能与稳定性对比表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">对比维度</th>
+                    <th scope="col">第一版（BETA0.01）</th>
+                    <th scope="col">最新版（v1.0.0-beta.2）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">🖥️ Win10 启动兼容性</th>
+                    <td>依赖系统默认 WebView2 注册表版本；Win10 自动更新残留旧版本键时触发 <code>0x80070002</code> 白屏闪退，且静态端口固定 <code>42001</code> 易冲突。</td>
+                    <td><strong>纯只读内存自愈</strong>：自动校对磁盘真实可用的 <code>msedgewebview2.exe</code>（绝不修改系统注册表或文件）；改用动态空闲端口 + 独立缓存目录，启动异常写入 <code>logs/ui_error.log</code>。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">📱 MuMu 多开发现</th>
+                    <td>偏静态依赖默认 <code>16384</code> 端口，新开多开实例或自定义盘符需手动填端口号。</td>
+                    <td><strong>四层多开自动发现</strong>：原生读取 <code>MuMuManager</code> 全部实例 + <code>150ms</code> 并发快筛 + 内核 <code>boot_id</code> 去重 + 优先选中外星仔；顶栏支持 <code>↻ 刷新</code> 一键切端口。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">🛡️ 抓包防白屏 &amp; 端口</th>
+                    <td>全量解密全部 HTTPS 流量（部分广告触发 SSL Pinning 纯白屏）；固定监听 <code>:8080</code> 易撞端口。</td>
+                    <td><strong>4 域白名单透传 + 自动避让</strong>：仅解密外星仔与穿山甲奖励校验 4 域，广告视频与 WebView 素材原生透传；<code>:8080</code> 被占自动切 <code>:18080+</code>，兼容 Android 14/15 Conscrypt 挂证。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">⏳ 容错与防风控加权</th>
+                    <td>加载卡顿较早强杀重启 App；白屏广告干等 <code>110s</code>；误跳浏览器单按 <code>BACK</code> 退不出。</td>
+                    <td><strong>32s 温和容错</strong>（前 2 次超时不强杀，连败 3 次才重启）+ 纯白屏 <code>~31s</code> 复核三信号提前脱离 + Sigmob 结束页结算 + 外跳浏览器直接 <code>am force-stop</code> 切回。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">🗂️ 日志留存与排查</th>
+                    <td>刷完自动删除全部日志与抓包流，异常不好复盘。</td>
+                    <td><strong>默认保留至 <code>logs/</code></strong> + 日志页一键「打开目录 / 清理文件」（可随时切回自动清理）；结束/退出仍必定恢复模拟器直连网络。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">📖 适配声明与防风控</th>
+                    <td>缺少明确的小白防风控策略与单机 50 次门槛指引。</td>
+                    <td><strong>聚焦 MuMu 模拟器 12（推荐 <code>Android 12</code> 最稳定）</strong>；默认关闭「防频繁」；明确主推多开新建 <code>Android 12</code>，并将原地洗白标注为「不一定成功」备选方案。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1753,58 +2003,73 @@
           <div class="rl-panel glass-panel">
             <!-- Rate Limit Type 1: Ad-Network No-Fill Throttling -->
             <div class="rl-body" data-rl-panel="nofill">
-              <div class="rl-warn-banner">
-                核心提醒：只改模拟器机型无效！必须同时「清除外星仔全部数据」+「随机换真机型号与 IMEI / Android ID / MAC 并重启」，否则旧的 CACHE_ANDROID_ID 与穿山甲 openudid 仍留在本地缓存。
+              <div class="rl-danger-banner">
+                🚨 防误删重要提醒（千万看清楚）：如果你原来的模拟器里装了自己常玩的其他游戏、应用或重要资料，千万不要删除旧设备！直接在 MuMu 多开器点「新建设备」，多建一台全新的 Android 12 模拟器专门用来刷外星仔即可，互不干扰。
               </div>
 
               <div class="rl-cols">
                 <div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                    <strong style="font-size:0.94rem;">⭐ 首选主方案（最有效、小白优先用这个！）</strong>
+                    <span class="badge-ok">推荐主方案</span>
+                  </div>
+
                   <div class="rl-checklist" id="rl-checklist">
                     <label class="rl-step">
                       <input type="checkbox" class="rl-chk" />
                       <div>
-                        <strong>第 1 步 · 排查网络与宽带 IP 限流</strong>
-                        <p>刷取期间<strong>彻底关闭梯子 / VPN / 全局代理</strong>（穿山甲 / 倍孜 / 优量汇 / Sigmob 遇海外 IP 或代理会直接 0 填充）。同宽带多机并发被限流时，重拨宽带换公网 IP 或临时切手机热点。</p>
+                        <strong>🚫 第 1 步 · 先排查网络与公网 IP 限流</strong>
+                        <p>刷取期间<strong>彻底关闭梯子 / VPN / 全局代理</strong>（穿山甲 / 倍孜 / 优量汇 / Sigmob 遇海外 IP 或代理会直接 0 填充）。同宽带多机同时无广告时，重拨宽带换公网 IP 或临时切手机热点测试。</p>
                       </div>
                     </label>
 
                     <label class="rl-step">
                       <input type="checkbox" class="rl-chk" />
                       <div>
-                        <strong>第 2 步 · 清除「外星仔加速器」全部数据</strong>
-                        <p>在安卓系统设置 → 应用管理 → 外星仔加速器 → 点击<strong>清除全部数据</strong>，彻底抹掉旧的 <code>CACHE_ANDROID_ID</code> 及各广告 SDK 本地缓存的 <code>did / openudid</code>。</p>
+                        <strong>🆕 第 2 步 · 在 MuMu 多开器新建全新 <code>Android 12</code> 模拟器</strong>
+                        <p>打开 MuMu 多开器 → 点击<strong>「新建设备」</strong>→ 系统版本<strong>务必选择 <code>Android 12</code>（最稳定、填充最友好）</strong>。若旧设备是专门刷广告的，可直接删旧建新；若旧机有其他应用，<strong>千万别删，直接多建一台新机</strong>。</p>
                       </div>
                     </label>
 
                     <label class="rl-step">
                       <input type="checkbox" class="rl-chk" />
                       <div>
-                        <strong>第 3 步 · MuMu 随机换真机 + 改设备码并重启</strong>
-                        <p>在 MuMu 设置 → <strong>设备</strong>中随机切换主流真机型号（小米 / OPPO / vivo）+ 随机 IMEI / Android ID / MAC → <strong>重启模拟器</strong> → 重新登录外星仔即可恢复满额填充。</p>
+                        <strong>💡 第 3 步 · 建议提前多建 2~3 个 <code>Android 12</code> 轮流刷</strong>
+                        <p>平时采用「一机一号」轮流刷，单机远离 50 次门槛，顶栏点<strong>「↻ 刷新」</strong>一键切端口。如果连全新 <code>Android 12</code> 也没广告，多为公网 IP 或该外星仔账号被限流，请切换手机热点或换号验证。</p>
                       </div>
                     </label>
                   </div>
 
                   <div class="rl-progress-foot">
-                    <span id="rl-check-status">勾选上方排查步骤（0 / 3 已完成）</span>
+                    <span id="rl-check-status">勾选上方主方案步骤（0 / 3 已完成）</span>
                     <button type="button" class="btn btn-glass btn-sm" id="btn-rl-reset">重置勾选</button>
                   </div>
                 </div>
 
                 <div class="rl-side">
                   <div class="rl-info-box">
-                    <h4>为什么程序不第一时间强杀 App？</h4>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                      <h4 style="margin-bottom:0;">🔧 备选方案 · 原地刷新 +【双重启】</h4>
+                      <span class="badge-warn">⚠️ 不一定成功</span>
+                    </div>
+                    <p>不想新建多开时可按顺序尝试以下 4 步（<strong>备注：此方案不一定成功</strong>，洗不掉公网 IP、账号 <code>userID</code> 及部分底层残留）：</p>
+                    <ul style="margin-top:6px;">
+                      <li><strong>① 清除外星仔全部数据</strong>：系统设置 → 应用管理 → 外星仔 → 清除全部数据；</li>
+                      <li><strong>② 随机换设备信息</strong>：MuMu 设置 → 设备 → 随机换真机型号 + IMEI / Android ID / MAC；</li>
+                      <li><strong>③ 必须重启 MuMu 模拟器</strong>：彻底关闭再重开模拟器；</li>
+                      <li><strong>④ 必须重启刷广告程序</strong>：把电脑上的 <code>AlienBooster.exe</code> 彻底退出重开，再登录外星仔。</li>
+                    </ul>
+                    <p style="margin-top:6px;"><strong>若做完仍卡加载无广告，别再折腾，直接使用左侧「⭐ 首选主方案」新建 <code>Android 12</code> 设备即可！</strong></p>
+                  </div>
+
+                  <div class="rl-info-box">
+                    <h4>🛡️ 为什么程序不第一时间强杀 App？</h4>
                     <p>频繁 <code>force-stop</code> 会向广告联盟持续制造「请求未曝光」，反而加重设备降权。本版内置<strong>温和容错</strong>：</p>
                     <ul style="margin-top:6px;">
                       <li>• 完整等待 <strong>32 秒</strong>（对齐 GroMore 30s 官方瀑布流）且中途不无效补点；</li>
                       <li>• 前 2 次满 32 秒超时<strong>不强杀 App</strong>，仅原地退避 <code>3s / 10s</code> 重试；</li>
                       <li>• 连续 <strong>3 次</strong>满 32s 全失败（或 5 分钟累计满 4 次）才兜底重启 1 次解锁。</li>
                     </ul>
-                  </div>
-
-                  <div class="rl-info-box">
-                    <h4>长期防限流最佳实践</h4>
-                    <p>每天两刷（42 轮 / +12h）建议开 <strong>2 个 MuMu 多开「一机一号」各刷 21 轮</strong>：单机日刷量减半、远离 50 次门槛，高价源续航从 <code>1–3 天</code> 提升至 <code>4–10 天</code>，含兜底总续航达 <code>7–15 天+</code>。</p>
                   </div>
                 </div>
               </div>
@@ -1855,8 +2120,8 @@
             <div class="strategy-grid" style="margin-top:0;">
               <div class="stat-tile glass-card">
                 <span>实测总耗时</span>
-                <b class="num" id="st-time">6.5–7.5 分钟</b>
-                <small id="st-time-note">Android 15（Android 12 约 7.5–8.5 分钟）</small>
+                <b class="num" id="st-time">6.5–8.5 分钟</b>
+                <small id="st-time-note">Android 15 约 6.5–7.5 分钟 · Android 12（推荐）约 7.5–8.5 分钟</small>
               </div>
               <div class="stat-tile glass-card">
                 <span>防频繁开关</span>
@@ -1870,8 +2135,8 @@
               </div>
               <div class="stat-tile glass-card">
                 <span>维护建议</span>
-                <b id="st-tip">每 1–2 周刷新一次</b>
-                <small id="st-tip-note">遇卡加载时按上方 3 步做 1 分钟原地刷新</small>
+                <b id="st-tip">按需新建 Android 12</b>
+                <small id="st-tip-note">遇卡加载优先在 MuMu 多开新建 Android 12（旧机有其他应用别删）</small>
               </div>
             </div>
 
@@ -1909,9 +2174,9 @@
                 <!-- Step 1 -->
                 <div class="guide-pane" data-guide-pane="0">
                   <span class="guide-kicker">STEP 01 / 05</span>
-                  <h3>准备 MuMu 模拟器与网络环境</h3>
+                  <h3>准备 MuMu 模拟器 12 与网络环境</h3>
                   <ul class="guide-list">
-                    <li><strong>1. 开启模拟器 Root（强烈推荐）：</strong>打开 MuMu 模拟器 12 → 设置 → 性能 / 其他 → 开启<strong>「Root 权限」</strong>并重启模拟器（用于自动挂载本机独立抓包 CA，开启毫秒早退与新号自动查额度）。</li>
+                    <li><strong>1. 选用 MuMu 12（推荐 Android 12，最稳定）：</strong>在 MuMu 多开器新建或使用 <strong><code>Android 12</code></strong> 模拟器（也兼容 Android 15，多开刷号建议提前多建几个 <code>Android 12</code>），并在设置 → 性能 / 其他中开启<strong>「Root 权限」</strong>并重启模拟器。</li>
                     <li><strong>2. 打开外星仔主页：</strong>在模拟器内安装并登录「外星仔加速器」，停留在可以看到<strong>「看广告 领时长」</strong>按钮的主页。</li>
                     <li><strong>3. 关闭系统代理 / 梯子：</strong>刷取前请关闭 VPN 或全局代理（海外 IP 会导致国内广告源 0 填充）。</li>
                   </ul>
@@ -1921,10 +2186,10 @@
                 <!-- Step 2 -->
                 <div class="guide-pane" data-guide-pane="1" hidden>
                   <span class="guide-kicker">STEP 02 / 05</span>
-                  <h3>解压便携包、自动发现多开端口</h3>
+                  <h3>完整解压便携包、自动发现多开端口</h3>
                   <ul class="guide-list">
-                    <li><strong>1. 解压即用：</strong>下载 <code>AlienBooster-Windows-x64.zip</code> 并解压到任意文件夹（含 <code>AlienBooster.exe</code>、<code>config.json</code>、<code>使用说明.txt</code>，零 Python 依赖）。</li>
-                    <li><strong>2. 自动识别模拟器端口：</strong>双击运行 <code>AlienBooster.exe</code>，默认 <code>adb_serial: "auto"</code> 会通过四层发现自动定位 MuMu 多开端口，并优先选中正在运行外星仔的在线实例。</li>
+                    <li><strong>1. ⚠️ 先完整解压再打开：</strong>下载 <code>AlienBooster-Windows-x64.zip</code> 并完整解压到文件夹（不要在压缩包预览窗口里直接双击；内含 <code>AlienBooster.exe</code>、<code>config.json</code>、<code>使用说明.txt</code>，零 Python 依赖）。</li>
+                    <li><strong>2. 自动识别 MuMu 多开端口：</strong>普通双击运行 <code>AlienBooster.exe</code>（无需管理员，内置 Win10 Edge WebView2 版本错位纯只读自愈），默认 <code>adb_serial: "auto"</code> 自动定位 MuMu 多开端口并优先选中运行外星仔的实例。</li>
                     <li><strong>3. 启动后新开模拟器：</strong>直接点顶栏端口胶囊右侧的<strong>「↻ 刷新」</strong>即可扫描并一键切换；如需手动指定，可在「环境预检与配置 → ADB 序列号」填端口号（如 <code>16512</code>）或填 <code>auto</code> 恢复自动发现。</li>
                   </ul>
                   <div class="guide-note">若本机 8080 端口已被其他代理软件占用，程序会自动切换至 <code>18080–18099</code> 空闲端口，互不干扰。</div>
@@ -1957,11 +2222,11 @@
                 <!-- Step 5 -->
                 <div class="guide-pane" data-guide-pane="4" hidden>
                   <span class="guide-kicker">STEP 05 / 05</span>
-                  <h3>结束自动还原直连 &amp; <code>logs/</code> 日志管理</h3>
+                  <h3>结束自动还原直连、限流处理 &amp; 日志清理</h3>
                   <ul class="guide-list">
                     <li><strong>1. 自动恢复直连上网：</strong>刷满 21/21、点击「停止」或直接关闭桌面窗口时，程序<strong>必定自动关闭内嵌抓包并清空模拟器 <code>http_proxy</code></strong>，不会遗留代理导致模拟器断网。</li>
-                    <li><strong>2. 日志默认保留至 <code>logs/</code>：</strong>新版默认保留 <code>run_*.log</code>、<code>events_*.jsonl</code> 与 <code>flows.jsonl</code> 便于复盘排查，请定期清理避免长期堆积。</li>
-                    <li><strong>3. 三种清理日志方式：</strong>① 在「实时运行日志」页点<strong>「清理文件」</strong>或<strong>「打开目录」</strong>挑选删除；② 手动删除同目录 <code>logs/</code> 文件；③ 在配置页关闭<strong>「保留日志（logs 目录）」</strong>切回刷完自动删除。</li>
+                    <li><strong>2. 遇到卡加载限流怎么办：</strong>首选在 MuMu 多开器直接新建全新的 <strong><code>Android 12</code></strong> 模拟器（🚨 旧机有其他游戏/应用千万别删，直接多建新机就行）；如尝试原地「清数据 + 换设备信息」，务必先重启 MuMu 再退出重开 <code>AlienBooster.exe</code>（备注：不一定成功）。</li>
+                    <li><strong>3. 定期清理 <code>logs/</code> 日志：</strong>新版默认保留运行与抓包日志便于排错，可在「实时运行日志」页点<strong>「清理文件」</strong>或<strong>「打开目录」</strong>清理，或在配置页关闭「保留日志」切回刷完自动删除。</li>
                   </ul>
                   <div class="guide-note">换电脑使用无需迁移任何文件：直接拷贝便携压缩包解压即可，新电脑会自动生成专属本机 CA。</div>
                 </div>
@@ -1994,18 +2259,18 @@
 
               <div class="hash-row">
                 <div class="hash-info">
-                  <b>AlienBooster-Windows-x64.zip（44.11 MB）</b>
-                  <span class="hash-code">b17aff9f5540168c3528d9c9b099386ebb0efa01ee5246f69793dfa1663bb9cc</span>
+                  <b>AlienBooster-Windows-x64.zip（44.12 MB）</b>
+                  <span class="hash-code">69a9874138a23a3b14e1463c4260e436be43836ddf35f8fcce34c7c862e6f40e</span>
                 </div>
-                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="b17aff9f5540168c3528d9c9b099386ebb0efa01ee5246f69793dfa1663bb9cc">复制 SHA-256</button>
+                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="69a9874138a23a3b14e1463c4260e436be43836ddf35f8fcce34c7c862e6f40e">复制 SHA-256</button>
               </div>
 
               <div class="hash-row">
                 <div class="hash-info">
-                  <b>AlienBooster.exe（44.43 MB）</b>
-                  <span class="hash-code">fad94a7d0551cf69da9417a5d4133cc12ba932be479c9c124eaf9b7bf7c8c4f9</span>
+                  <b>AlienBooster.exe（44.44 MB）</b>
+                  <span class="hash-code">a388c1cbecb6c63f23955eedb0a8dfe044d2107f8884c5a671480c3dade17495</span>
                 </div>
-                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="fad94a7d0551cf69da9417a5d4133cc12ba932be479c9c124eaf9b7bf7c8c4f9">复制 SHA-256</button>
+                <button type="button" class="btn btn-glass btn-sm copy-btn" data-copy="a388c1cbecb6c63f23955eedb0a8dfe044d2107f8884c5a671480c3dade17495">复制 SHA-256</button>
               </div>
             </div>
 
@@ -2026,6 +2291,62 @@ python -m alienbooster.cli --rounds 21</div>
               </div>
             </div>
           </div>
+
+          <!-- New vs v1 (BETA0.01) Responsive Comparison Table -->
+          <div class="compare-panel glass-panel" id="compare">
+            <div class="rl-head">
+              <div>
+                <h3>📊 新版 vs 第一版（<code>BETA0.01</code>）核心升级对比</h3>
+                <p class="sec-sub">相比首个公开版本，聚焦跨电脑启动稳定性、防白屏、防风控与多开体验。</p>
+              </div>
+              <span class="badge-ok">现行发行版 v1.0.0-beta.2</span>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="compare-table-caption" class="compare-table-wrap">
+              <table class="compare-table">
+                <caption id="compare-table-caption">AlienBooster 新版与第一版（BETA0.01）功能与稳定性对比表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">对比维度</th>
+                    <th scope="col">第一版（BETA0.01）</th>
+                    <th scope="col">最新版（v1.0.0-beta.2）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">🖥️ Win10 启动兼容性</th>
+                    <td>依赖系统默认 WebView2 注册表版本；Win10 自动更新残留旧版本键时触发 <code>0x80070002</code> 白屏闪退，且静态端口固定 <code>42001</code> 易冲突。</td>
+                    <td><strong>纯只读内存自愈</strong>：自动校对磁盘真实可用的 <code>msedgewebview2.exe</code>（绝不修改系统注册表或文件）；改用动态空闲端口 + 独立缓存目录，启动异常写入 <code>logs/ui_error.log</code>。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">📱 MuMu 多开发现</th>
+                    <td>偏静态依赖默认 <code>16384</code> 端口，新开多开实例或自定义盘符需手动填端口号。</td>
+                    <td><strong>四层多开自动发现</strong>：原生读取 <code>MuMuManager</code> 全部实例 + <code>150ms</code> 并发快筛 + 内核 <code>boot_id</code> 去重 + 优先选中外星仔；顶栏支持 <code>↻ 刷新</code> 一键切端口。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">🛡️ 抓包防白屏 &amp; 端口</th>
+                    <td>全量解密全部 HTTPS 流量（部分广告触发 SSL Pinning 纯白屏）；固定监听 <code>:8080</code> 易撞端口。</td>
+                    <td><strong>4 域白名单透传 + 自动避让</strong>：仅解密外星仔与穿山甲奖励校验 4 域，广告视频与 WebView 素材原生透传；<code>:8080</code> 被占自动切 <code>:18080+</code>，兼容 Android 14/15 Conscrypt 挂证。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">⏳ 容错与防风控加权</th>
+                    <td>加载卡顿较早强杀重启 App；白屏广告干等 <code>110s</code>；误跳浏览器单按 <code>BACK</code> 退不出。</td>
+                    <td><strong>32s 温和容错</strong>（前 2 次超时不强杀，连败 3 次才重启）+ 纯白屏 <code>~31s</code> 复核三信号提前脱离 + Sigmob 结束页结算 + 外跳浏览器直接 <code>am force-stop</code> 切回。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">🗂️ 日志留存与排查</th>
+                    <td>刷完自动删除全部日志与抓包流，异常不好复盘。</td>
+                    <td><strong>默认保留至 <code>logs/</code></strong> + 日志页一键「打开目录 / 清理文件」（可随时切回自动清理）；结束/退出仍必定恢复模拟器直连网络。</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">📖 适配声明与防风控</th>
+                    <td>缺少明确的小白防风控策略与单机 50 次门槛指引。</td>
+                    <td><strong>聚焦 MuMu 模拟器 12（推荐 <code>Android 12</code> 最稳定）</strong>；默认关闭「防频繁」；明确主推多开新建 <code>Android 12</code>，并将原地洗白标注为「不一定成功」备选方案。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -2040,6 +2361,20 @@ python -m alienbooster.cli --rounds 21</div>
 
           <div class="faq-list">
             <details class="faq-item glass-card" open>
+              <summary>支持雷电 / 蓝叠 / 夜神等其他模拟器吗？</summary>
+              <div class="faq-body">
+                不建议。本工具全部真机实测均基于 <strong>MuMu 模拟器 12（推荐 <code>Android 12</code> 版本，最稳定）</strong>；其他模拟器在代理网关地址、魔改 ADB 版本及 Root 证书挂载方面存在差异，尚未做真机适配，请直接使用 MuMu 模拟器 12。
+              </div>
+            </details>
+
+            <details class="faq-item glass-card">
+              <summary>Win10 双击启动出现白屏或闪退怎么办？</summary>
+              <div class="faq-body">
+                部分 Windows 10 电脑在 Edge WebView2 自动更新后会残留旧版注册表项，导致找不到运行时而白屏闪退（<code>0x80070002</code>）。最新版已内置<strong>纯只读内存自愈</strong>，启动时自动定位磁盘真实可用的 <code>msedgewebview2.exe</code>（绝不修改系统注册表或任何系统文件）；请先完整解压压缩包再双击运行，若仍异常可查看同目录 <code>logs/ui_error.log</code>。
+              </div>
+            </details>
+
+            <details class="faq-item glass-card">
               <summary>未开 Root 或本机 8080 端口被占用能用吗？</summary>
               <div class="faq-body">
                 可以。未开 Root 时自动降级为「直连 + 主页真值 + <code>logcat</code>」模式；本机 8080 被其他软件占用时自动避让至 <code>18080–18099</code> 空闲端口，不干扰第三方软件（注意刷广告期间仍需关闭代理/梯子以免 0 填充）。
@@ -2049,7 +2384,7 @@ python -m alienbooster.cli --rounds 21</div>
             <details class="faq-item glass-card">
               <summary>抓包证书安全吗？保留在 logs/ 的日志怎么清理？</summary>
               <div class="faq-body">
-                安装包不含任何固定私钥或他人凭据，首次抓包时在当前电脑 <code>%LOCALAPPDATA%\AlienBooster\mitm-ca</code> 现场生成独立随机 CA，退出时必定清空模拟器代理还原直连。日志可在「实时运行日志」页点击<strong>清理文件</strong>，或在配置页关闭「保留日志」切回刷完自动删除。
+                安装包不含任何固定私钥或他人凭据，不修改系统注册表和电脑系统代理；首次抓包仅在当前电脑 <code>%LOCALAPPDATA%\AlienBooster\mitm-ca</code> 现场生成独立随机 CA，退出时必定清空模拟器代理还原直连。日志可在「实时运行日志」页点击<strong>清理文件</strong>，或在配置页关闭「保留日志」切回刷完自动删除。
               </div>
             </details>
           </div>
@@ -2265,6 +2600,11 @@ python -m alienbooster.cli --rounds 21</div>
           title: 'Sigmob 结束页智能结算识别',
           desc: '不走穿山甲 reward 校验的渠道出现「已获得奖励」或 36s+ 无倒计时且出现关闭按钮时，主动点关触发真实结算。',
           tags: ['全渠道兼容', '主动触发发奖']
+        },
+        webview2: {
+          title: 'Win10 Edge WebView2 版本错位纯只读自愈',
+          desc: '检测注册表记录的 WebView2 版本在磁盘缺失时（0x80070002），仅在进程内存中自动指向磁盘最新有效运行时并分配动态空闲端口，绝不写入注册表或修改系统文件。',
+          tags: ['零系统修改', '健康电脑零介入']
         }
       };
 
@@ -2333,8 +2673,8 @@ python -m alienbooster.cli --rounds 21</div>
           if (chk.checked) done += 1;
         });
         rlStatus.textContent = done === rlChecks.length
-          ? '全部 3 步已完成，重新登录外星仔即可恢复满额广告填充'
-          : `勾选上方排查步骤（${done} / ${rlChecks.length} 已完成）`;
+          ? '主方案 3 步已就绪！启动全新 Android 12 设备并点顶栏 ↻ 刷新即可开刷'
+          : `勾选上方主方案步骤（${done} / ${rlChecks.length} 已完成）`;
       }
       rlChecks.forEach((chk) => chk.addEventListener('change', syncRlChecklist));
       document.getElementById('btn-rl-reset').addEventListener('click', () => {
@@ -2345,14 +2685,14 @@ python -m alienbooster.cli --rounds 21</div>
       // Strategy Estimator
       const PLANS = {
         single1: {
-          time: '6.5–7.5 分钟',
-          timeNote: 'Android 15（Android 12 约 7.5–8.5 分钟）',
+          time: '6.5–8.5 分钟',
+          timeNote: 'Android 15 约 6.5–7.5 分钟 · Android 12（推荐）约 7.5–8.5 分钟',
           opt: '保持关闭（默认）',
           optNote: '未满 50 次门槛，不强杀 App，均速 ~18–22s/轮',
           life: '约 7–15 天+',
           lifeNote: '单机仅 21 轮/日，广告高价源更稳定',
-          tip: '开箱直刷即可',
-          tipNote: '遇卡加载时再做 1 分钟原地刷新'
+          tip: '按需新建 Android 12',
+          tipNote: '遇卡加载优先新建 Android 12 模拟器（旧机有其他应用别删）'
         },
         single2: {
           time: '约 14–17 分钟',
@@ -2361,18 +2701,18 @@ python -m alienbooster.cli --rounds 21</div>
           optNote: '无需开启防频繁，自然连刷即可',
           life: '约 3–7 天',
           lifeNote: '高价源约 1–3 天，含倍孜/Sigmob 兜底 3–7 天',
-          tip: '每 3–5 天原地刷新',
-          tipNote: '清外星仔全部数据 + 随机换机型设备码并重启'
+          tip: '遇限流直接换新机',
+          tipNote: '专用机可删旧建新 Android 12；原地清数据备选方案不一定成功'
         },
         dual: {
           time: '约 14–17 分钟',
-          timeNote: '2 个 MuMu 多开一机一号，各刷 21 轮（+12 小时）',
+          timeNote: '2~3 个 MuMu Android 12 多开一机一号，各刷 21 轮（+12 小时）',
           opt: '保持关闭（推荐）',
           optNote: '单机日刷量减半，彻底远离 50 次频控线',
           life: '约 7–15 天+',
           lifeNote: '高价源续航 4–10 天，总续航 7–15 天+',
-          tip: '每 1–2 周刷新一次',
-          tipNote: '顶栏一键切换多开端口，省心且风控最低'
+          tip: '提前多建 Android 12',
+          tipNote: '顶栏 ↻ 一键切多开端口，省心且风控最低（旧机有其他应用别删）'
         },
         over50: {
           time: '约 11 分 16 秒',
@@ -2380,7 +2720,7 @@ python -m alienbooster.cli --rounds 21</div>
           opt: '按需开启「防频繁」',
           optNote: '过滤插屏假等，余量 ≥ 16s 自动重启模拟器内 App',
           life: '高频易降权',
-          lifeNote: '建议优先改为多开一机一号分摊次数',
+          lifeNote: '建议优先改为多建 Android 12 一机一号分摊次数',
           tip: '仅重启外星仔 App',
           tipNote: '不会关闭或重启 Windows 桌面端主程序'
         }
